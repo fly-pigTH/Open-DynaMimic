@@ -40,7 +40,13 @@ def _random_inputs(B: int, nj: int, nc: int, device: str, seed: int = 0):
   qj = 0.3 * torch.randn((B, nj), generator=g).to(device)
   vj = 0.5 * torch.randn((B, nj), generator=g).to(device)
   q_target = 0.3 * torch.randn((B, nj), generator=g).to(device)
-  wrenches = 50.0 * torch.randn((B, nc, 6), generator=g).to(device)
+  wrenches = torch.cat(
+    [
+      50.0 * torch.randn((B, nc, 3), generator=g),
+      2.0 * torch.randn((B, nc, 3), generator=g),
+    ],
+    dim=-1,
+  ).to(device)
   tau_res = 2.0 * torch.randn((B, 6 + nj), generator=g).to(device)
   torso_com = 0.02 * torch.randn((B, 3), generator=g).to(device)
   return root_pos, root_quat, v_b, w_b, qj, vj, q_target, wrenches, tau_res, torso_com

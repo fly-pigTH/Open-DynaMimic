@@ -713,15 +713,15 @@ def _aba_integrate_substep_kernel(
   a_w = _quat_apply(q0, a_class_b)
   nv_w_raw = v_w + dt * a_w
   nv_w = wp.vec3(
-    wp.clamp(nv_w_raw[0], -100.0, 100.0),
-    wp.clamp(nv_w_raw[1], -100.0, 100.0),
-    wp.clamp(nv_w_raw[2], -100.0, 100.0),
+    wp.clamp(nv_w_raw[0], -50.0, 50.0),
+    wp.clamp(nv_w_raw[1], -50.0, 50.0),
+    wp.clamp(nv_w_raw[2], -50.0, 50.0),
   )
   nw_b_raw = vw0 + dt * alpha_b
   nw_b = wp.vec3(
-    wp.clamp(nw_b_raw[0], -200.0, 200.0),
-    wp.clamp(nw_b_raw[1], -200.0, 200.0),
-    wp.clamp(nw_b_raw[2], -200.0, 200.0),
+    wp.clamp(nw_b_raw[0], -100.0, 100.0),
+    wp.clamp(nw_b_raw[1], -100.0, 100.0),
+    wp.clamp(nw_b_raw[2], -100.0, 100.0),
   )
 
   next_root_pos[tid] = root_pos[tid] + dt * nv_w
@@ -733,7 +733,7 @@ def _aba_integrate_substep_kernel(
 
   for j in range(num_joints):
     qdd_j = wp.clamp(qdd_arr[tid, j], -100000.0, 100000.0)
-    nvj = wp.clamp(vj[tid, j] + dt * qdd_j, -200.0, 200.0)
+    nvj = wp.clamp(vj[tid, j] + dt * qdd_j, -100.0, 100.0)
     next_vj[tid, j] = nvj
     next_qj[tid, j] = qj[tid, j] + dt * nvj
 
@@ -1324,9 +1324,17 @@ class _WarpABAIntegrateSubstepFn(torch.autograd.Function):
       device=cache.wp_device,
     )
 
-    return (
+    # Prevent geometric float32 gradient overflow across 64-substep BPTT chains
+    # on dead/OOD trajectories (normal per-element grads are O(1e-3..10), never near 1e4).
+    grads = (
       grad_p, grad_q, grad_vb, grad_wb, grad_qj, grad_vj, grad_qt,
       grad_wf, grad_wn, grad_res, grad_com,
+    )
+    for g in grads:
+      g.nan_to_num_(nan=0.0, posinf=0.0, neginf=0.0).clamp_(-1e4, 1e4)
+
+    return (
+      *grads,
       None, None, None, None, None,
     )
 
