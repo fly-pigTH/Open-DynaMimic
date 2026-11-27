@@ -89,10 +89,12 @@ def constrain_wrenches_eq3(
   # Eq. (3a): F_z = mg * log(1 + exp(u_z - 2)) >= 0
   F_z = weight_mg * F.softplus(u_z - 2.0)
 
-  # Eq. (3b): F_xy = mu * F_z * (tanh(rho) / rho) * u_xy, rho = max(||u_xy||_2, 1e-6)
+  # Eq. (3b): F_xy = mu * F_z * (tanh(rho) / rho) * u_xy, smooth near rho=0 in float32
   rho_sq = (u_xy * u_xy).sum(dim=-1, keepdim=True)
-  rho = torch.sqrt(rho_sq + 1e-12).clamp_min(1e-6)
-  F_xy = mu_per_link * F_z * (torch.tanh(rho) / rho) * u_xy
+  rho = torch.sqrt(rho_sq + 1e-8)
+  # Use Taylor form 1 - rho^2 / 3 for small rho to avoid float32 0/0 cancellation in bwd
+  scale_xy = torch.where(rho < 1e-2, 1.0 - rho_sq / 3.0, torch.tanh(rho) / rho)
+  F_xy = mu_per_link * F_z * scale_xy * u_xy
   F_h = torch.cat([F_xy, F_z], dim=-1)  # (..., K, C, 3) in heading frame
 
   # Eq. (3c): n = F_z * (l_x, l_y, mu * l_z) * tanh(u_n)
@@ -265,7 +267,9 @@ class PhysicsInformedDynamics(nn.Module):
     raw_w = raw[..., : self.wrench_out_dim].unflatten(
       -1, (self.num_wrench_intervals, self.num_candidates, 6)
     )
-    tau_res = raw[..., self.wrench_out_dim : self.wrench_out_dim + self.res_out_dim]
+    tau_res = raw[
+      ..., self.wrench_out_dim : self.wrench_out_dim + self.res_out_dim
+    ].clamp(-200.0, 200.0)
 
     mu_per_link, torso_com = self._extract_physics_ctx(sim_ctx)
     root_quat = aux_state[..., 3:7]

@@ -190,3 +190,42 @@ def test_warp_aba_cuda_graph_and_speed():
   assert torch.isfinite(loss_buf)
   assert all(torch.isfinite(x.grad).all() for x in inputs)
   assert ms_per_step < 5.0
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for Warp GPU kernels")
+def test_warp_aba_extreme_rollout_and_nan_guard():
+  """64-substep extreme velocity rollout stays finite and _optimize_step guards NaN grads."""
+  from dynamimic.learners.learner_utils import _optimize_step, build_optimizers
+
+  device = "cuda:0"
+  rbd = _build_g1_rbd(device)
+  cache = WarpRBDCache.from_rbd(rbd, torch.device(device))
+  rp, rq, vb, wb, qj, vj, qt, wr, tr, tc = _random_inputs(
+    64, rbd.num_joints, rbd.num_candidates, device, seed=99
+  )
+  # Inject wild OOD velocities & huge forces simulating a dead post-termination BPTT rollout
+  vb = (vb * 40.0).detach().requires_grad_(True)
+  wb = (wb * 60.0).detach().requires_grad_(True)
+  vj = (vj * 80.0).detach().requires_grad_(True)
+  wr = (wr * 50.0).detach().requires_grad_(True)
+  p, q, v, w, qj_cur, vj_cur = rp, rq, vb, wb, qj, vj
+  for _ in range(64):
+    p, q, v, w, qj_cur, vj_cur = warp_aba_integrate_substep(
+      cache, p, q, v, w, qj_cur, vj_cur, qt, wr, tr, 0.01, tc
+    )
+  loss = p.pow(2).mean() + v.pow(2).mean() + vj_cur.pow(2).mean()
+  loss.backward()
+  assert torch.isfinite(loss)
+  assert torch.isfinite(vb.grad).all() and torch.isfinite(vj.grad).all() and torch.isfinite(wr.grad).all()
+
+  # Verify branchless NaN guard protects Adam + Muon weights
+  net = torch.nn.Sequential(
+    torch.nn.Linear(16, 32), torch.nn.SiLU(),
+    torch.nn.Linear(32, 32), torch.nn.SiLU(),
+    torch.nn.Linear(32, 8),
+  ).to(device)
+  opts = build_optimizers([net], lr=1e-3, device=device)
+  x = torch.randn((8, 16), device=device)
+  bad_loss = (net(x) * float("nan")).sum()
+  _optimize_step(opts, bad_loss, list(net.parameters()), max_norm=1.0, clip_value=0.1)
+  assert all(torch.isfinite(p).all() for p in net.parameters())

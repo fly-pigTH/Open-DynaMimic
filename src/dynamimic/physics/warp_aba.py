@@ -693,14 +693,36 @@ def _aba_integrate_substep_kernel(
       ap_v[tid, k] = a_pv
 
   # --- 4. Semi-implicit Euler velocity & configuration integration ---
+  # Wide physical safety envelopes prevent finite-time quadratic Coriolis blowup
+  # (dv/dt ~ v^2) on dead/OOD trajectories during 32-step imagined BPTT rollouts
+  # without ever clipping physical humanoid states.
   g_root = wp.transpose(R0) * gravity_w
-  alpha_b = a0_w
-  a_class_b = a0_v + g_root + wp.cross(vw0, vl0)
+  alpha_b = wp.vec3(
+    wp.clamp(a0_w[0], -2000.0, 2000.0),
+    wp.clamp(a0_w[1], -2000.0, 2000.0),
+    wp.clamp(a0_w[2], -2000.0, 2000.0),
+  )
+  a_raw = a0_v + g_root + wp.cross(vw0, vl0)
+  a_class_b = wp.vec3(
+    wp.clamp(a_raw[0], -500.0, 500.0),
+    wp.clamp(a_raw[1], -500.0, 500.0),
+    wp.clamp(a_raw[2], -500.0, 500.0),
+  )
 
   v_w = _quat_apply(q0, vl0)
   a_w = _quat_apply(q0, a_class_b)
-  nv_w = v_w + dt * a_w
-  nw_b = vw0 + dt * alpha_b
+  nv_w_raw = v_w + dt * a_w
+  nv_w = wp.vec3(
+    wp.clamp(nv_w_raw[0], -50.0, 50.0),
+    wp.clamp(nv_w_raw[1], -50.0, 50.0),
+    wp.clamp(nv_w_raw[2], -50.0, 50.0),
+  )
+  nw_b_raw = vw0 + dt * alpha_b
+  nw_b = wp.vec3(
+    wp.clamp(nw_b_raw[0], -100.0, 100.0),
+    wp.clamp(nw_b_raw[1], -100.0, 100.0),
+    wp.clamp(nw_b_raw[2], -100.0, 100.0),
+  )
 
   next_root_pos[tid] = root_pos[tid] + dt * nv_w
   nw_w = _quat_apply(q0, nw_b)
@@ -710,7 +732,8 @@ def _aba_integrate_substep_kernel(
   next_w_b[tid] = nw_b
 
   for j in range(num_joints):
-    nvj = vj[tid, j] + dt * qdd_arr[tid, j]
+    qdd_j = wp.clamp(qdd_arr[tid, j], -5000.0, 5000.0)
+    nvj = wp.clamp(vj[tid, j] + dt * qdd_j, -100.0, 100.0)
     next_vj[tid, j] = nvj
     next_qj[tid, j] = qj[tid, j] + dt * nvj
 

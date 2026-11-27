@@ -49,10 +49,17 @@ def _optimize_step(
   loss.backward()
   grad_norm = None
   if params is not None and max_norm is not None:
+    params_list = list(params)
     # Don't set error_if_nonfinite=True: it forces a per-step CPU<->GPU sync.
-    grad_norm = torch.nn.utils.clip_grad_norm_(params, max_norm=max_norm)
+    # Instead, apply a branchless CUDA-graph-safe non-finite guard so a single
+    # extreme rollout step can never poison Adam/Muon parameters with NaN.
+    grad_norm = torch.nn.utils.clip_grad_norm_(params_list, max_norm=max_norm)
+    is_finite = torch.isfinite(grad_norm).to(grad_norm.dtype)
+    for p in params_list:
+      if p.grad is not None:
+        p.grad.nan_to_num_(nan=0.0, posinf=0.0, neginf=0.0).mul_(is_finite)
     if clip_value > 0:
-      torch.nn.utils.clip_grad_value_(params, clip_value)
+      torch.nn.utils.clip_grad_value_(params_list, clip_value)
   for optimizer in optimizers:
     optimizer.step()
   return grad_norm
