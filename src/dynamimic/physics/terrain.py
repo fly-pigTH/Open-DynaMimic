@@ -95,11 +95,11 @@ class HeightMapField(nn.Module):
     device: str = "cpu",
   ) -> HeightMapField:
     return cls(
-      heights=torch.zeros((4, 4), dtype=torch.float32, device=device),
+      heights=torch.zeros((4, 4), dtype=torch.float32),
       x_bounds=(-extent, extent),
       y_bounds=(-extent, extent),
       grid_cfg=grid_cfg,
-    )
+    ).to(device)
 
   @classmethod
   def from_box_obstacle(
@@ -122,11 +122,11 @@ class HeightMapField(nn.Module):
     inside = (np.abs(XX - cx) <= 0.5 * sx) & (np.abs(YY - cy) <= 0.5 * sy)
     h = np.where(inside, box_height, 0.0).astype(np.float32)
     return cls(
-      heights=torch.from_numpy(h).to(device),
+      heights=torch.from_numpy(h),
       x_bounds=(-extent, extent),
       y_bounds=(-extent, extent),
       grid_cfg=grid_cfg,
-    )
+    ).to(device)
 
   @classmethod
   def from_terrain_profile(
@@ -144,11 +144,11 @@ class HeightMapField(nn.Module):
     XX, YY = np.meshgrid(xs, ys, indexing="xy")
     h = np.asarray(fn(XX, YY), dtype=np.float32)
     return cls(
-      heights=torch.from_numpy(h).to(device),
+      heights=torch.from_numpy(h),
       x_bounds=(-extent, extent),
       y_bounds=(-extent, extent),
       grid_cfg=grid_cfg,
-    )
+    ).to(device)
 
   def sample(
     self, root_pos: torch.Tensor, root_quat: torch.Tensor

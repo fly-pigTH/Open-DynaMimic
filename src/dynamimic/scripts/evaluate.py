@@ -357,7 +357,9 @@ def evaluate_checkpoint(
     height_field = None
     if runner_cfg.use_terrain:
       hf_fn = getattr(env_cfg, "_height_field_builder", None)
-      height_field = hf_fn(device=device) if callable(hf_fn) else HeightMapField.flat(device=device)
+      height_field = (
+        hf_fn(device=device) if callable(hf_fn) else HeightMapField.flat(device=device)
+      ).to(device)
 
     meta_path = motion_dir / "benchmark_meta.json"
     meta = json.loads(meta_path.read_text())
