@@ -151,7 +151,7 @@ def _patch_terrain_scene(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
       hf.userdata = norm_data.tolist()
 
       geom = spec.worldbody.add_geom(
-        name="terrain_course_geom",
+        name="terrain",
         type=mujoco.mjtGeom.mjGEOM_HFIELD,
         hfieldname="course_hfield",
         pos=[0.0, 0.0, 0.0],

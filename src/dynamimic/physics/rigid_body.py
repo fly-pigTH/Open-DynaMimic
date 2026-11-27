@@ -772,10 +772,12 @@ class DifferentiableRigidBodyDynamics(nn.Module):
     # --- Root 6x6 solve (relative to free fall) ---
     a_prime_0 = _solve_spd_6x6(IA_list[0], -pA_list[0])
 
-    # True root spatial acceleration adds gravity [0; R0^T g_w]
+    # True root spatial acceleration adds gravity [0; R0^T g_w].
+    # In Featherstone ABA, a_prime_0[3:] + R0^T g_w is dv_b/dt (body-frame derivative).
+    # Classical acceleration R0^T (dv_w/dt) adds the rotating-frame term w_b x v_b.
     g_root = torch.einsum("...ji,j->...i", R0, self.gravity_w)
     alpha_root_b = a_prime_0[..., :3]
-    a_root_spatial_b = a_prime_0[..., 3:] + g_root
+    a_root_classical_b = a_prime_0[..., 3:] + g_root + torch.linalg.cross(w_b, v_b, dim=-1)
 
     # --- Pass 3: Forward joint accelerations ---
     a_prime_list: list[torch.Tensor] = [a_prime_0]
@@ -801,7 +803,7 @@ class DifferentiableRigidBodyDynamics(nn.Module):
       a_prime_list.append(a_k)
 
     qdd = torch.stack(qdd_cols, dim=-1)  # type: ignore[arg-type]
-    return a_root_spatial_b, alpha_root_b, qdd
+    return a_root_classical_b, alpha_root_b, qdd
 
   def integrate_substep(
     self,

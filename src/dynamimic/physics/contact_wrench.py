@@ -120,8 +120,15 @@ def make_candidate_wrench_sensor_cfg(
   decimation: int = 4,
   name: str = "candidate_wrenches",
   force_sign: float = -1.0,
+  terrain_geom_name: str = "terrain",
 ) -> LinkWrenchSensorCfg:
-  """Create a LinkWrenchSensorCfg measuring robot-to-world contact wrenches."""
+  """Create a LinkWrenchSensorCfg measuring robot-to-terrain contact wrenches.
+
+  Uses ``secondary=ContactMatch(mode="geom", pattern=terrain_geom_name)`` because
+  MuJoCo 4.0 ``mjSENS_CONTACT`` with ``reftype=mjOBJ_BODY, refname="world"`` does
+  not match geoms attached to the world body, whereas matching the terrain geom
+  directly captures all robot-ground contacts while excluding self-collisions.
+  """
   return LinkWrenchSensorCfg(
     name=name,
     primary=ContactMatch(
@@ -129,7 +136,7 @@ def make_candidate_wrench_sensor_cfg(
       pattern=candidate_body_names,
       entity="robot",
     ),
-    secondary=ContactMatch(mode="body", pattern="world"),
+    secondary=ContactMatch(mode="geom", pattern=terrain_geom_name),
     fields=("force", "torque", "pos"),
     reduce="netforce",
     num_slots=1,

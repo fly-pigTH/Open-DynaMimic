@@ -1,14 +1,13 @@
 """Numerical parity & differentiability tests for DifferentiableRigidBodyDynamics.
 
-Verifies our PyTorch ABA engine directly against C MuJoCo (`mj_fullM`, `mj_rne`,
-`mj_jacBody`, and `mj_step` with `implicitfast`) on Unitree G1 across:
+Verifies our PyTorch ABA engine directly against C MuJoCo 4.0 (`mj_forward`,
+`mj_jac`, `mj_step` with `implicitfast`) on Unitree G1 across:
 1. Candidate link forward kinematics (positions, rotations, linear velocities)
-2. Free-fall + actuated forward dynamics acceleration (exact match to M^{-1}(tau - h))
-3. External contact wrenches via ABA vs explicit sum_b J_b^T lambda_b from `mj_jacBody`
-4. Randomized torso CoM offset (`body_ipos`) parity against MuJoCo
-5. Multi-substep `implicitfast` integration parity against `mj_step` (no contact & with
-   applied contact wrenches)
-6. End-to-end autograd differentiability w.r.t. actions, wrenches, residual forces, and state
+2. Free-fall + actuated forward dynamics + external contact wrenches via ABA vs
+   MuJoCo `qacc` with `qfrc_applied = sum_b J_b^T lambda_b`
+3. Randomized torso CoM offset (`body_ipos`) parity against MuJoCo
+4. Multi-substep `implicitfast` integration parity against `mj_step` (4 x 5 ms = 20 ms)
+5. End-to-end autograd differentiability w.r.t. actions, wrenches, residual forces, state
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ def _build_g1_model_and_dyn() -> tuple[
   mj_model = robot.spec.compile()
   mj_model.opt.timestep = 0.005
   mj_model.opt.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
-  # Disable contacts for clean open-chain & external-wrench parity checks
   mj_model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
 
   entity_body_ids = [mj_model.body(name).id for name in robot.body_names]
@@ -44,6 +42,22 @@ def _build_g1_model_and_dyn() -> tuple[
   return mj_model, robot, dyn
 
 
+def _joint_targets_to_mj_ctrl(
+  mj_model: mujoco.MjModel, robot: Entity, q_target_joint_order: np.ndarray
+) -> np.ndarray:
+  """Permute joint-column-order targets to MuJoCo's actuator `ctrl` ordering."""
+  qadr_to_col = {
+    int(mj_model.joint(name).qposadr[0]): col
+    for col, name in enumerate(robot.joint_names)
+  }
+  ctrl = np.zeros(mj_model.nu, dtype=np.float64)
+  for aid in range(mj_model.nu):
+    jid = int(mj_model.actuator_trnid[aid, 0])
+    qadr = int(mj_model.jnt_qposadr[jid])
+    ctrl[aid] = q_target_joint_order[qadr_to_col[qadr]]
+  return ctrl
+
+
 def _random_state(
   mj_model: mujoco.MjModel, seed: int = 0
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -54,10 +68,11 @@ def _random_state(
   q = rng.normal(size=4)
   q /= np.linalg.norm(q)
   qpos[3:7] = q
-  qpos[7:] += rng.uniform(-0.5, 0.5, size=mj_model.nq - 7)
+  # Keep joints comfortably within limits so joint-limit constraints stay inactive
+  qpos[7:] += rng.uniform(-0.15, 0.15, size=mj_model.nq - 7)
   qvel = rng.uniform(-2.0, 2.0, size=mj_model.nv)
-  ctrl = qpos[7:] + rng.uniform(-0.4, 0.4, size=mj_model.nu)
-  return qpos, qvel, ctrl
+  q_target = qpos[7:] + rng.uniform(-0.3, 0.3, size=mj_model.nq - 7)
+  return qpos, qvel, q_target
 
 
 def test_candidate_kinematics_matches_mujoco() -> None:
@@ -81,63 +96,54 @@ def test_candidate_kinematics_matches_mujoco() -> None:
     ref_pos = mj_data.xpos[gid]
     ref_rot = mj_data.xmat[gid].reshape(3, 3)
     vel6 = np.zeros(6)
-    # flg_local=0 -> world-oriented spatial vel at body origin xpos[gid]
     mujoco.mj_objectVelocity(
       mj_model, mj_data, mujoco.mjtObj.mjOBJ_XBODY, gid, vel6, 0
     )
     ref_lin_vel = vel6[3:6]
 
-    assert np.allclose(kin.pos_w[0, c_idx].numpy(), ref_pos, atol=1e-5), (
-      f"pos mismatch on {dyn.candidate_body_names[c_idx]}"
-    )
-    assert np.allclose(kin.rot_w[0, c_idx].numpy(), ref_rot, atol=1e-5), (
-      f"rot mismatch on {dyn.candidate_body_names[c_idx]}"
-    )
-    assert np.allclose(kin.lin_vel_w[0, c_idx].numpy(), ref_lin_vel, atol=1e-5), (
-      f"vel mismatch on {dyn.candidate_body_names[c_idx]}"
-    )
+    assert np.allclose(kin.pos_w[0, c_idx].numpy(), ref_pos, atol=1e-5)
+    assert np.allclose(kin.rot_w[0, c_idx].numpy(), ref_rot, atol=1e-5)
+    assert np.allclose(kin.lin_vel_w[0, c_idx].numpy(), ref_lin_vel, atol=1e-5)
 
 
 def test_forward_dynamics_and_external_wrenches_match_mujoco() -> None:
-  mj_model, _, dyn = _build_g1_model_and_dyn()
+  mj_model, robot, dyn = _build_g1_model_and_dyn()
   mj_data = mujoco.MjData(mj_model)
   rng = np.random.default_rng(42)
 
   for seed in range(3):
-    qpos, qvel, ctrl = _random_state(mj_model, seed=seed + 10)
+    qpos, qvel, q_target_np = _random_state(mj_model, seed=seed + 10)
     mj_data.qpos[:] = qpos
     mj_data.qvel[:] = qvel
-    mj_data.ctrl[:] = ctrl
+    mj_data.ctrl[:] = _joint_targets_to_mj_ctrl(mj_model, robot, q_target_np)
+    mj_data.qfrc_applied[:] = 0.0
     mj_data.xfrc_applied[:] = 0.0
     mujoco.mj_forward(mj_model, mj_data)
+    assert float(np.linalg.norm(mj_data.qfrc_constraint)) < 1e-8
 
     # Random external wrenches [F_w(3), n_b_w(3)] at candidate link origins
     cand_wrenches = rng.uniform(-50.0, 50.0, size=(dyn.num_candidates, 6))
 
-    # Reference generalized external force via MuJoCo's mj_jacBody
+    # Apply exact J_b^T lambda_b into MuJoCo's qfrc_applied and re-run mj_forward
     qfrc_ext = np.zeros(mj_model.nv)
     for c_idx, gid in enumerate(dyn.candidate_global_ids):
       jacp = np.zeros((3, mj_model.nv))
       jacr = np.zeros((3, mj_model.nv))
-      # Jacobian at body frame origin xpos[gid] (NOT subtree CoM xipos)
       mujoco.mj_jac(mj_model, mj_data, jacp, jacr, mj_data.xpos[gid], gid)
-      F_w = cand_wrenches[c_idx, :3]
-      n_w = cand_wrenches[c_idx, 3:6]
-      qfrc_ext += jacp.T @ F_w + jacr.T @ n_w
-
-    M = np.zeros((mj_model.nv, mj_model.nv))
-    mujoco.mj_fullM(mj_model, M, mj_data.qM)
-    rhs = mj_data.qfrc_actuator + mj_data.qfrc_passive + qfrc_ext - mj_data.qfrc_bias
-    qacc_ref = np.linalg.solve(M, rhs)
+      qfrc_ext += jacp.T @ cand_wrenches[c_idx, :3] + jacr.T @ cand_wrenches[c_idx, 3:6]
+    mj_data.qfrc_applied[:] = qfrc_ext
+    mujoco.mj_forward(mj_model, mj_data)
+    qacc_ref = mj_data.qacc.copy()
 
     # PyTorch ABA prediction
     root_quat = torch.tensor(qpos[3:7], dtype=torch.float32).unsqueeze(0)
-    v_w = torch.tensor(qvel[0:3], dtype=torch.float32).unsqueeze(0)
-    v_b = quat_apply_inverse(root_quat, v_w)
+    v_b = quat_apply_inverse(
+      root_quat, torch.tensor(qvel[0:3], dtype=torch.float32).unsqueeze(0)
+    )
     w_b = torch.tensor(qvel[3:6], dtype=torch.float32).unsqueeze(0)
     qj = torch.tensor(qpos[7:], dtype=torch.float32).unsqueeze(0)
     vj = torch.tensor(qvel[6:], dtype=torch.float32).unsqueeze(0)
-    q_target = torch.tensor(ctrl, dtype=torch.float32).unsqueeze(0)
+    q_target = torch.tensor(q_target_np, dtype=torch.float32).unsqueeze(0)
     wrenches_t = torch.tensor(cand_wrenches, dtype=torch.float32).unsqueeze(0)
 
     tau_act, tau_pass, _ = dyn.compute_actuator_and_passive(qj, vj, q_target)
@@ -154,11 +160,12 @@ def test_forward_dynamics_and_external_wrenches_match_mujoco() -> None:
     qacc_pred = np.concatenate([a_root_w, alpha_b[0].numpy(), qdd[0].numpy()])
 
     max_err = float(np.max(np.abs(qacc_pred - qacc_ref)))
+    print(f"[INFO] seed={seed} ABA vs MuJoCo qacc max_err={max_err:.2e}")
     assert max_err < 1e-3, f"seed={seed} qacc max_err={max_err}"
 
 
 def test_torso_com_offset_matches_mujoco() -> None:
-  mj_model, _, dyn = _build_g1_model_and_dyn()
+  mj_model, robot, dyn = _build_g1_model_and_dyn()
   torso_gid = mj_model.body("torso_link").id
   com_shift = np.array([0.02, -0.04, 0.03], dtype=np.float64)
   mj_model.body_ipos[torso_gid] += com_shift
@@ -166,17 +173,13 @@ def test_torso_com_offset_matches_mujoco() -> None:
   torso_com_new = mj_model.body_ipos[torso_gid].copy()
 
   mj_data = mujoco.MjData(mj_model)
-  qpos, qvel, ctrl = _random_state(mj_model, seed=99)
+  qpos, qvel, q_target_np = _random_state(mj_model, seed=99)
   mj_data.qpos[:] = qpos
   mj_data.qvel[:] = qvel
-  mj_data.ctrl[:] = ctrl
+  mj_data.ctrl[:] = _joint_targets_to_mj_ctrl(mj_model, robot, q_target_np)
   mujoco.mj_forward(mj_model, mj_data)
-
-  M = np.zeros((mj_model.nv, mj_model.nv))
-  mujoco.mj_fullM(mj_model, M, mj_data.qM)
-  qacc_ref = np.linalg.solve(
-    M, mj_data.qfrc_actuator + mj_data.qfrc_passive - mj_data.qfrc_bias
-  )
+  assert float(np.linalg.norm(mj_data.qfrc_constraint)) < 1e-8
+  qacc_ref = mj_data.qacc.copy()
 
   root_quat = torch.tensor(qpos[3:7], dtype=torch.float32).unsqueeze(0)
   v_b = quat_apply_inverse(
@@ -185,7 +188,7 @@ def test_torso_com_offset_matches_mujoco() -> None:
   w_b = torch.tensor(qvel[3:6], dtype=torch.float32).unsqueeze(0)
   qj = torch.tensor(qpos[7:], dtype=torch.float32).unsqueeze(0)
   vj = torch.tensor(qvel[6:], dtype=torch.float32).unsqueeze(0)
-  q_target = torch.tensor(ctrl, dtype=torch.float32).unsqueeze(0)
+  q_target = torch.tensor(q_target_np, dtype=torch.float32).unsqueeze(0)
   torso_com_t = torch.tensor(torso_com_new, dtype=torch.float32).unsqueeze(0)
 
   tau_act, tau_pass, _ = dyn.compute_actuator_and_passive(qj, vj, q_target)
@@ -201,16 +204,18 @@ def test_torso_com_offset_matches_mujoco() -> None:
   qacc_pred = np.concatenate(
     [quat_apply(root_quat, a_root_b)[0].numpy(), alpha_b[0].numpy(), qdd[0].numpy()]
   )
-  assert float(np.max(np.abs(qacc_pred - qacc_ref))) < 1e-3
+  max_err = float(np.max(np.abs(qacc_pred - qacc_ref)))
+  print(f"[INFO] torso CoM DR ABA vs MuJoCo qacc max_err={max_err:.2e}")
+  assert max_err < 1e-3
 
 
 def test_implicitfast_substep_matches_mj_step() -> None:
-  mj_model, _, dyn = _build_g1_model_and_dyn()
+  mj_model, robot, dyn = _build_g1_model_and_dyn()
   mj_data = mujoco.MjData(mj_model)
-  qpos, qvel, ctrl = _random_state(mj_model, seed=7)
+  qpos, qvel, q_target_np = _random_state(mj_model, seed=7)
   mj_data.qpos[:] = qpos
   mj_data.qvel[:] = qvel
-  mj_data.ctrl[:] = ctrl
+  mj_data.ctrl[:] = _joint_targets_to_mj_ctrl(mj_model, robot, q_target_np)
   mujoco.mj_forward(mj_model, mj_data)
 
   # Step MuJoCo 4 substeps of 5 ms (one 20 ms control step)
@@ -226,24 +231,30 @@ def test_implicitfast_substep_matches_mj_step() -> None:
   w_b = torch.tensor(qvel[3:6], dtype=torch.float32).unsqueeze(0)
   qj = torch.tensor(qpos[7:], dtype=torch.float32).unsqueeze(0)
   vj = torch.tensor(qvel[6:], dtype=torch.float32).unsqueeze(0)
-  q_target = torch.tensor(ctrl, dtype=torch.float32).unsqueeze(0)
+  q_target = torch.tensor(q_target_np, dtype=torch.float32).unsqueeze(0)
 
   for _ in range(4):
     root_pos, root_quat, v_b, w_b, qj, vj = dyn.integrate_substep(
       root_pos, root_quat, v_b, w_b, qj, vj, q_target, None, None, dt=0.005
     )
 
-  assert np.allclose(root_pos[0].numpy(), mj_data.qpos[0:3], atol=1e-4)
-  # Quaternion sign equivalence
+  pos_err = float(np.max(np.abs(root_pos[0].numpy() - mj_data.qpos[0:3])))
+  qj_err = float(np.max(np.abs(qj[0].numpy() - mj_data.qpos[7:])))
+  vj_err = float(np.max(np.abs(vj[0].numpy() - mj_data.qvel[6:])))
   dot = abs(float(np.dot(root_quat[0].numpy(), mj_data.qpos[3:7])))
+  print(
+    f"[INFO] 4x5ms implicitfast parity: pos_err={pos_err:.2e}m, "
+    f"quat_dot={dot:.8f}, qj_err={qj_err:.2e}rad, vj_err={vj_err:.2e}rad/s"
+  )
+  assert pos_err < 1e-4
   assert dot > 1.0 - 1e-6
-  assert np.allclose(qj[0].numpy(), mj_data.qpos[7:], atol=1e-4)
-  assert np.allclose(vj[0].numpy(), mj_data.qvel[6:], atol=2e-3)
+  assert qj_err < 1e-4
+  assert vj_err < 2e-3
 
 
 def test_autograd_flows_cleanly() -> None:
   mj_model, _, dyn = _build_g1_model_and_dyn()
-  qpos, qvel, ctrl = _random_state(mj_model, seed=3)
+  qpos, qvel, q_target_np = _random_state(mj_model, seed=3)
 
   B = 4
   root_pos = (
@@ -257,7 +268,7 @@ def test_autograd_flows_cleanly() -> None:
   qj = torch.tensor(qpos[7:], dtype=torch.float32).repeat(B, 1).requires_grad_(True)
   vj = torch.tensor(qvel[6:], dtype=torch.float32).repeat(B, 1).requires_grad_(True)
   q_target = (
-    torch.tensor(ctrl, dtype=torch.float32).repeat(B, 1).requires_grad_(True)
+    torch.tensor(q_target_np, dtype=torch.float32).repeat(B, 1).requires_grad_(True)
   )
   wrenches = torch.randn(B, dyn.num_candidates, 6, requires_grad=True)
   tau_res = torch.randn(B, 6 + dyn.num_joints, requires_grad=True)

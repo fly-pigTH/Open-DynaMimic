@@ -48,11 +48,11 @@ def test_wrench_constraints_eq3_invariants() -> None:
   F_xy_norm = torch.linalg.norm(w[..., :2], dim=-1)
   # 1. Unilateral normal force F_z >= 0
   assert (F_z >= 0.0).all()
-  # 2. Friction cone ||F_xy||_2 <= mu * F_z
-  assert (F_xy_norm <= mu.squeeze(-1) * F_z + 1e-4).all()
+  # 2. Friction cone ||F_xy||_2 <= mu * F_z (with float32 relative tol)
+  assert (F_xy_norm <= mu.squeeze(-1) * F_z * (1.0 + 1e-5) + 1e-4).all()
   # 3. Moments bounded by F_z * max_scale
   n_z_abs = w[..., 5].abs()
-  assert (n_z_abs <= mu.squeeze(-1) * F_z * 0.15 + 1e-4).all()
+  assert (n_z_abs <= mu.squeeze(-1) * F_z * 0.15 * (1.0 + 1e-5) + 1e-4).all()
 
 
 def test_wrench_heading_equivariance() -> None:
