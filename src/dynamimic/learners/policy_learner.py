@@ -147,8 +147,9 @@ class BpttPolicyLearner:
   def _graph_state(self) -> list[torch.Tensor]:
     wm = self.wm_env
     modules: list[nn.Module] = [self.actor, wm.dynamics, wm.representation]
-    if wm.height_field is not None:
-      modules.append(wm.height_field)
+    hf = getattr(wm, "height_field", None)
+    if hf is not None:
+      modules.append(hf)
     return graph_state(modules, self.actor_optimizers)
 
 

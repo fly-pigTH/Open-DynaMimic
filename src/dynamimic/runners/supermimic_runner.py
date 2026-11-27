@@ -419,7 +419,7 @@ class SuperMimicRunner:
       schema["actor_obs"] = FieldSpec(
         self._representation.proprio_obs_dim(self._num_actions)
       )
-    if self._uses_wrenches:
+    if getattr(self, "_uses_wrenches", False):
       assert self._wm.rbd is not None
       dec = self.env.unwrapped.cfg.decimation
       schema["wrenches"] = FieldSpec(

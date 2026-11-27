@@ -85,7 +85,7 @@ class WorldModelLearner:
       # unrolling 7x2x30 ABA loops into one giant FX graph.
       if self._has_forces:
         self._step_fn = torch.compile(self.dynamics.forward_with_forces)
-        self._compiled_rollout = self._rollout
+        self._compiled_rollout_forces = self._rollout_with_forces
       else:
         self._step_fn = self.dynamics
         self._compiled_rollout = torch.compile(self._rollout)
@@ -96,6 +96,7 @@ class WorldModelLearner:
         self.dynamics.forward_with_forces if self._has_forces else self.dynamics
       )
       self._compiled_rollout = self._rollout
+      self._compiled_rollout_forces = self._rollout_with_forces
       self._compiled_compute_losses = self._compute_losses
       self._compiled_represent = self.representation.represent
 
@@ -155,9 +156,15 @@ class WorldModelLearner:
       init_aux = all_aux_states[:, 0, :]
       sim_ctx = td["sim_ctx"][:, 0]
 
-      pred_rep_states, pred_aux_states, pred_wrenches, pred_res = self._compiled_rollout(
-        init_rep_state, actions, init_aux, sim_ctx
-      )
+      if self._has_forces:
+        pred_rep_states, pred_aux_states, pred_wrenches, pred_res = (
+          self._compiled_rollout_forces(init_rep_state, actions, init_aux, sim_ctx)
+        )
+      else:
+        pred_rep_states, pred_aux_states = self._compiled_rollout(
+          init_rep_state, actions, init_aux, sim_ctx
+        )
+        pred_wrenches, pred_res = None, None
 
       loss_state, group_mse = self._compiled_compute_losses(
         pred_rep_states,
@@ -212,12 +219,29 @@ class WorldModelLearner:
     actions: torch.Tensor,
     init_aux: torch.Tensor,
     sim_ctx: torch.Tensor,
-  ) -> tuple[
-    torch.Tensor,
-    torch.Tensor,
-    torch.Tensor | None,
-    torch.Tensor | None,
-  ]:
+  ) -> tuple[torch.Tensor, torch.Tensor]:
+    rep_state, aux = init_rep_state, init_aux
+    pred_rep_states: list[torch.Tensor] = []
+    pred_aux_states: list[torch.Tensor] = []
+    for k in range(actions.shape[1] - 1):
+      if self.height_field is not None:
+        hmap = self.height_field.sample(aux[:, :3], aux[:, 3:7])
+        aux, rep_state = self._step_fn(
+          rep_state, actions[:, k], aux, sim_ctx, height_map=hmap
+        )
+      else:
+        aux, rep_state = self._step_fn(rep_state, actions[:, k], aux, sim_ctx)
+      pred_rep_states.append(rep_state)
+      pred_aux_states.append(aux)
+    return torch.stack(pred_rep_states, dim=1), torch.stack(pred_aux_states, dim=1)
+
+  def _rollout_with_forces(
+    self,
+    init_rep_state: torch.Tensor,
+    actions: torch.Tensor,
+    init_aux: torch.Tensor,
+    sim_ctx: torch.Tensor,
+  ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     rep_state, aux = init_rep_state, init_aux
     pred_rep_states: list[torch.Tensor] = []
     pred_aux_states: list[torch.Tensor] = []
@@ -230,24 +254,19 @@ class WorldModelLearner:
         if self.height_field is not None
         else None
       )
-      if self._has_forces:
-        aux, rep_state, w_k, res_k = self._step_fn(
-          rep_state, actions[:, k], aux, sim_ctx, height_map=hmap
-        )
-        pred_wrenches.append(w_k)
-        pred_res.append(res_k)
-      else:
-        aux, rep_state = self._step_fn(
-          rep_state, actions[:, k], aux, sim_ctx, height_map=hmap
-        )
+      aux, rep_state, w_k, res_k = self._step_fn(
+        rep_state, actions[:, k], aux, sim_ctx, height_map=hmap
+      )
+      pred_wrenches.append(w_k)
+      pred_res.append(res_k)
       pred_rep_states.append(rep_state)
       pred_aux_states.append(aux)
 
     return (
       torch.stack(pred_rep_states, dim=1),
       torch.stack(pred_aux_states, dim=1),
-      torch.stack(pred_wrenches, dim=1) if pred_wrenches else None,
-      torch.stack(pred_res, dim=1) if pred_res else None,
+      torch.stack(pred_wrenches, dim=1),
+      torch.stack(pred_res, dim=1),
     )
 
   def _compute_losses(
