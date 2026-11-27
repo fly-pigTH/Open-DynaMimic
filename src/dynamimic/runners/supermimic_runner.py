@@ -140,6 +140,11 @@ class WorldModel:
     dyn_sd = {k.replace("._orig_mod.", "."): v for k, v in bundle["dynamics"].items()}
     self.dynamics.load_state_dict(dyn_sd)
     self.sim_context.load_state_dict(bundle["sim_context"])
+    # Keep non-persistent denormalization caches in sync with loaded sim_context!
+    if hasattr(self.dynamics, "_ctx_mean"):
+      self.dynamics._ctx_mean.copy_(self.sim_context.mean)
+    if hasattr(self.dynamics, "_ctx_scale"):
+      self.dynamics._ctx_scale.copy_(self.sim_context.scale)
 
 
 def build_world_model(
