@@ -140,7 +140,7 @@ def _eval_segments_batched(
     traj_actions: list[torch.Tensor] = []
     traj_alive: list[torch.Tensor] = []
 
-    with torch.inference_mode():
+    with torch.no_grad():
       for t in range(max_len - 1):
         # Stop segment naturally at end_frames - 1
         within_seg = (start_frames + t) < (end_frames - 1)
@@ -230,7 +230,7 @@ def _eval_segments_batched(
       alive_t = torch.stack(traj_alive, dim=0)  # (T, n_active)
       sim_ctx_sub = sim_ctx_all[:n_active]
 
-      with torch.inference_mode():
+      with torch.no_grad():
         for t0 in range(0, T_rec - wm_horizon + 1, wm_eval_stride):
           # Window valid only if all 7 steps survived (no auto-reset discontinuity)
           valid_win = alive_t[t0 : t0 + wm_horizon].all(dim=0)
