@@ -137,7 +137,8 @@ class WorldModel:
     }
 
   def load_bundle(self, bundle: dict) -> None:
-    self.dynamics.load_state_dict(bundle["dynamics"])
+    dyn_sd = {k.replace("._orig_mod.", "."): v for k, v in bundle["dynamics"].items()}
+    self.dynamics.load_state_dict(dyn_sd)
     self.sim_context.load_state_dict(bundle["sim_context"])
 
 
@@ -557,12 +558,11 @@ class SuperMimicRunner:
       termination_softness=self.cfg.termination_softness,
       height_field=self.height_field if self.cfg.use_terrain else None,
     )
-    if (
-      torch.cuda.is_available()
-      and self.cfg.wm.use_compile
-      and getattr(self._dynamics, "rbd", None) is None
-    ):
-      self.wm_env.step = torch.compile(self.wm_env.step)
+    if torch.cuda.is_available() and self.cfg.wm.use_compile:
+      if getattr(self._dynamics, "rbd", None) is None:
+        self.wm_env.step = torch.compile(self.wm_env.step)
+      else:
+        self.wm_env._post_dynamics = torch.compile(self.wm_env._post_dynamics)
       self.wm_env.reset = torch.compile(self.wm_env.reset)
 
     self._configure_reset_sampling()

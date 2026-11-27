@@ -83,10 +83,10 @@ class WorldModelLearner:
     uses_warp = getattr(dynamics, "rbd", None) is not None
     if cfg.use_compile and torch.device(device).type == "cuda":
       if uses_warp:
-        # Compile the MLP backbone directly; Warp ABA & kinematics run as fused
-        # GPU kernels captured natively inside the CUDA Graph without compile overhead.
+        # Compile the MLP backbone in-place (preserving state_dict keys); Warp ABA &
+        # kinematics run as fused GPU kernels captured natively inside the CUDA Graph.
         if hasattr(self.dynamics, "mlp"):
-          self.dynamics.mlp = torch.compile(self.dynamics.mlp)
+          self.dynamics.mlp.compile()
         self._step_fn = (
           self.dynamics.forward_with_forces if self._has_forces else self.dynamics
         )
@@ -182,15 +182,18 @@ class WorldModelLearner:
 
       if self._has_forces:
         assert pred_wrenches is not None and pred_res is not None
-        gt_wrenches = td["wrenches"][:, :-1]  # (B, H-1, 4, C, 6)
+        gt_wrenches = torch.nan_to_num(
+          td["wrenches"][:, :-1], nan=0.0, posinf=0.0, neginf=0.0
+        )  # (B, H-1, 4, C, 6)
         mg = self.dynamics.rbd.weight
         mg_l0 = mg * self.cfg.moment_length_scale
-        f_err = ((pred_wrenches[..., :3] - gt_wrenches[..., :3]) ** 2).sum(dim=-1) / (
-          mg * mg
-        )
-        n_err = ((pred_wrenches[..., 3:6] - gt_wrenches[..., 3:6]) ** 2).sum(dim=-1) / (
-          mg_l0 * mg_l0
-        )
+        # Guard against rare MuJoCo reset-ejection impulse spikes (>12 mg)
+        f_lim = 12.0 * mg
+        n_lim = 12.0 * mg_l0
+        gt_f = gt_wrenches[..., :3].clamp(-f_lim, f_lim)
+        gt_n = gt_wrenches[..., 3:6].clamp(-n_lim, n_lim)
+        f_err = ((pred_wrenches[..., :3] - gt_f) ** 2).sum(dim=-1) / (mg * mg)
+        n_err = ((pred_wrenches[..., 3:6] - gt_n) ** 2).sum(dim=-1) / (mg_l0 * mg_l0)
         loss_wrench = (f_err + n_err).mean()
         loss_res = (pred_res / self.cfg.res_scale).pow(2).mean()
         total_loss = (

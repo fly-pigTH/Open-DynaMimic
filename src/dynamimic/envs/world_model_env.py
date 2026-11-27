@@ -92,6 +92,11 @@ class WorldModelEnv:
       self.aux_state, self.rep_state = self.dynamics(
         self.rep_state, actions, self.aux_state, self.sim_ctx
       )
+    return self._post_dynamics(actions)
+
+  def _post_dynamics(
+    self, actions: torch.Tensor
+  ) -> tuple[TensorDict, torch.Tensor, torch.Tensor]:
     self.joint_state = self.representation.joint_state(self.rep_state)
     term_prob = self._compute_term_prob(self.aux_state, *self._ref_body_state[:2])
     rewards = self.representation.compute_wm_reward_from_reference(

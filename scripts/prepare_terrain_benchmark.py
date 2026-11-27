@@ -67,9 +67,10 @@ def main() -> None:
   start = 0
   cur_frame = 0
   for name, end in zip(motion_names, motion_ends, strict=True):
-    # Focus on locomotion / agility / jumps / sprints / walks / fights for terrain traversal
+    # Focus on upright locomotion / agility / jumps / sprints / walks / dance on terrain
+    # (exclude lying-down floor recovery clips that span steep step discontinuities)
     if not any(
-      k in name for k in ("walk", "run", "sprint", "jumps", "dance", "fallAndGetUp")
+      k in name for k in ("walk", "run", "sprint", "jumps", "dance")
     ):
       start = end
       continue
@@ -93,8 +94,18 @@ def main() -> None:
       if np.abs(pos[:, 0]).max() > lim or np.abs(pos[:, 1]).max() > lim:
         continue
 
-      # Lift root z by exact terrain surface height under (x, y)
-      h_terrain = eval_course_height_np(pos[:, 0], pos[:, 1])
+      # Lift root z by max terrain height over a 0.35 m support footprint around (x, y)
+      # (temporally smoothed) so neither foot penetrates stepped edges on episode reset.
+      offsets = np.linspace(-0.35, 0.35, 5, dtype=np.float32)
+      dx, dy = np.meshgrid(offsets, offsets, indexing="ij")
+      dx = dx.reshape(1, -1)
+      dy = dy.reshape(1, -1)
+      h_foot = eval_course_height_np(pos[:, 0:1] + dx, pos[:, 1:2] + dy).max(axis=1)
+      # Gentle 7-frame (0.14 s) moving average to keep vertical velocity smooth
+      pad = 3
+      h_pad = np.pad(h_foot, (pad, pad), mode="edge")
+      h_smooth = np.convolve(h_pad, np.ones(2 * pad + 1) / (2 * pad + 1), mode="valid")
+      h_terrain = np.maximum(h_foot, h_smooth).astype(np.float32)
       pos[:, 2] += h_terrain
       lin_vel = np.gradient(pos, dt, axis=0).astype(np.float32)
 
