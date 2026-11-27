@@ -127,7 +127,11 @@ def _patch_terrain_scene(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
   # Use mjlab's scene terrain hook by subclassing TerrainEntityCfg cleanly:
   # Note: Scene._build_terrain instantiates TerrainEntity(cfg.terrain, device=device),
   # so we also provide a clean terrain_generator fallback if custom class isn't called.
-  from mjlab.terrains.terrain_generator import SubTerrainCfg, TerrainGeneratorCfg
+  from mjlab.terrains.terrain_generator import (
+    SubTerrainCfg,
+    TerrainGeneratorCfg,
+    TerrainOutput,
+  )
 
   class _CourseSubTerrainCfg(SubTerrainCfg):
     def function(
@@ -159,7 +163,13 @@ def _patch_terrain_scene(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
       )
       geom.friction = [1.0, 0.005, 0.0001]
       geom.condim = 3
-      return {"origin": np.array([0.0, 0.0, 0.0], dtype=np.float64), "geometries": []}
+      # TerrainGenerator shifts output.origin by world_position = (-EXTENT, -EXTENT, 0)
+      # for a 1x1 grid of size (2*EXTENT, 2*EXTENT), so (EXTENT, EXTENT, 0) centers
+      # env_origins at world (0, 0, 0), matching HeightMapField 1-to-1!
+      return TerrainOutput(
+        origin=np.array([TERRAIN_EXTENT_M, TERRAIN_EXTENT_M, 0.0], dtype=np.float64),
+        geometries=[],
+      )
 
   cfg.scene.terrain = TerrainEntityCfg(
     terrain_type="generator",

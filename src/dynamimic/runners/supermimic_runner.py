@@ -557,7 +557,11 @@ class SuperMimicRunner:
       termination_softness=self.cfg.termination_softness,
       height_field=self.height_field if self.cfg.use_terrain else None,
     )
-    if torch.cuda.is_available() and self.cfg.wm.use_compile:
+    if (
+      torch.cuda.is_available()
+      and self.cfg.wm.use_compile
+      and getattr(self._dynamics, "rbd", None) is None
+    ):
       self.wm_env.step = torch.compile(self.wm_env.step)
       self.wm_env.reset = torch.compile(self.wm_env.reset)
 

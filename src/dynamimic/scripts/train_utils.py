@@ -50,4 +50,6 @@ def create_env(
   wp_opt = getattr(getattr(env.sim, "wp_model", None), "opt", None)
   if wp_opt is not None and hasattr(wp_opt, "warn_overflow"):
     wp_opt.warn_overflow = 0
+    if getattr(env.sim, "use_cuda_graph", False):
+      env.sim.create_graph()
   return RslRlVecEnvWrapper(env)

@@ -506,6 +506,15 @@ class DifferentiableRigidBodyDynamics(nn.Module):
     self._body_to_cand: list[int] = [-1] * self.num_bodies
     for c_idx, b_loc in enumerate(self.candidate_local_ids):
       self._body_to_cand[b_loc] = c_idx
+    self.use_warp: bool = True
+    self._warp_cache: object | None = None
+
+  def _get_warp_cache(self, device: torch.device):
+    if self._warp_cache is None or getattr(self._warp_cache, "device", None) != str(device):
+      from dynamimic.physics.warp_aba import WarpRBDCache
+
+      self._warp_cache = WarpRBDCache.from_rbd(self, device)
+    return self._warp_cache
 
   @classmethod
   def from_env(
@@ -545,6 +554,14 @@ class DifferentiableRigidBodyDynamics(nn.Module):
       v_b (..., 3) root linear vel in root frame, w_b (..., 3) root angular vel in root frame,
       qj (..., J), vj (..., J).
     """
+    if self.use_warp and qj.is_cuda and qj.dtype == torch.float32:
+      from dynamimic.physics.warp_aba import warp_candidate_kinematics
+
+      pos_w, lin_vel_w, rot_w = warp_candidate_kinematics(
+        self._get_warp_cache(qj.device), root_pos, root_quat, v_b, w_b, qj, vj
+      )
+      return RigidBodyKinematics(pos_w=pos_w, lin_vel_w=lin_vel_w, rot_w=rot_w)
+
     R_list: list[torch.Tensor] = [matrix_from_quat(root_quat)]
     p_list: list[torch.Tensor] = [root_pos]
     v_list: list[torch.Tensor] = [torch.cat([w_b, v_b], dim=-1)]
@@ -841,6 +858,24 @@ class DifferentiableRigidBodyDynamics(nn.Module):
     Returns:
       (next_root_pos, next_root_quat, next_v_b, next_w_b, next_qj, next_vj)
     """
+    if self.use_warp and qj.is_cuda and qj.dtype == torch.float32:
+      from dynamimic.physics.warp_aba import warp_aba_integrate_substep
+
+      return warp_aba_integrate_substep(
+        self._get_warp_cache(qj.device),
+        root_pos=root_pos,
+        root_quat=root_quat,
+        v_b=v_b,
+        w_b=w_b,
+        qj=qj,
+        vj=vj,
+        q_target=q_target,
+        cand_wrenches_w=cand_wrenches_w,
+        tau_res=tau_res,
+        dt=dt,
+        torso_com=torso_com,
+      )
+
     tau_act, tau_pass, B_j = self.compute_actuator_and_passive(qj, vj, q_target)
     tau_joint = tau_act + tau_pass
     root_res = None

@@ -80,15 +80,22 @@ class WorldModelLearner:
       for name, attr in representation.LOSS_WEIGHT_CONFIG.items()
     }
 
+    uses_warp = getattr(dynamics, "rbd", None) is not None
     if cfg.use_compile and torch.device(device).type == "cuda":
-      # For PhysicsInformedDynamics, compile the single-step forward rather than
-      # unrolling 7x2x30 ABA loops into one giant FX graph.
-      if self._has_forces:
-        self._step_fn = torch.compile(self.dynamics.forward_with_forces)
+      if uses_warp:
+        # Compile the MLP backbone directly; Warp ABA & kinematics run as fused
+        # GPU kernels captured natively inside the CUDA Graph without compile overhead.
+        if hasattr(self.dynamics, "mlp"):
+          self.dynamics.mlp = torch.compile(self.dynamics.mlp)
+        self._step_fn = (
+          self.dynamics.forward_with_forces if self._has_forces else self.dynamics
+        )
+        self._compiled_rollout = self._rollout
         self._compiled_rollout_forces = self._rollout_with_forces
       else:
         self._step_fn = self.dynamics
         self._compiled_rollout = torch.compile(self._rollout)
+        self._compiled_rollout_forces = self._rollout_with_forces
       self._compiled_compute_losses = torch.compile(self._compute_losses)
       self._compiled_represent = torch.compile(self.representation.represent)
     else:

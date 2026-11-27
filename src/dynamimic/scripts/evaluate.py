@@ -341,6 +341,8 @@ def evaluate_checkpoint(
   wp_opt = getattr(getattr(base_env.sim, "wp_model", None), "opt", None)
   if wp_opt is not None and hasattr(wp_opt, "warn_overflow"):
     wp_opt.warn_overflow = 0
+    if getattr(base_env.sim, "use_cuda_graph", False):
+      base_env.sim.create_graph()
   env = RslRlVecEnvWrapper(base_env)
   try:
     wm = build_world_model(runner_cfg, env, device)
