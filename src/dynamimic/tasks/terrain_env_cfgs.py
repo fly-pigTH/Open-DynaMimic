@@ -171,6 +171,8 @@ def _patch_terrain_scene(cfg: ManagerBasedRlEnvCfg) -> ManagerBasedRlEnvCfg:
         geometries=[],
       )
 
+  cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 64)
+  cfg.sim.njmax = max(cfg.sim.njmax or 250, 320)
   cfg.scene.terrain = TerrainEntityCfg(
     terrain_type="generator",
     terrain_generator=TerrainGeneratorCfg(

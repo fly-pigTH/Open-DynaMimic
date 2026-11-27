@@ -17,18 +17,14 @@ mkdir -p "${LOG_ROOT}"
 
 export CUDA_VISIBLE_DEVICES=7
 
-# Wait briefly if exp_lafan_sm_links is still flushing its final checkpoint
-while pgrep -f "exp_lafan_sm_links" >/dev/null 2>&1; do
-  echo "[QUEUE] Waiting for exp_lafan_sm_links to finish exiting..."
-  sleep 5
-done
-
-echo "=== [1/4] Evaluating exp_lafan_sm_links ==="
-uv run --no-sync python scripts/eval_run_milestones.py \
-  --run-dir "${RUN_ROOT}/exp_lafan_sm_links" \
-  --motion-dir "${LAFAN_DIR}" \
-  --num-envs 256 > "${LOG_ROOT}/eval_sm_links.log" 2>&1
-echo "[QUEUE] Done eval exp_lafan_sm_links"
+if [ ! -f "${RUN_ROOT}/exp_lafan_sm_links/milestone_eval.json" ]; then
+  echo "=== [1/4] Evaluating exp_lafan_sm_links ==="
+  uv run --no-sync python scripts/eval_run_milestones.py \
+    --run-dir "${RUN_ROOT}/exp_lafan_sm_links" \
+    --motion-dir "${LAFAN_DIR}" \
+    --num-envs 256 > "${LOG_ROOT}/eval_sm_links.log" 2>&1
+  echo "[QUEUE] Done eval exp_lafan_sm_links"
+fi
 
 echo "=== [2/4] Training exp_terrain_supermimic (15k steps) ==="
 rm -rf "${RUN_ROOT}/exp_terrain_supermimic"
