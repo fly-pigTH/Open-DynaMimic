@@ -9,20 +9,10 @@ description = "Reproduction of DynaMimic: A Physics-Informed World Model for Hum
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "mjlab",
+    "mjlab[cu130]",
     "matplotlib>=3.9",
     "ruff>=0.14.10",
     "viser>=1.0.24",
-]
-
-[project.optional-dependencies]
-cu130 = ["mjlab[cu130]"]
-cu126 = ["mjlab[cu126]"]
-cpu = ["mjlab[cpu]"]
-
-[tool.uv]
-conflicts = [
-    [{extra = "cu130"}, {extra = "cu126"}, {extra = "cpu"}],
 ]
 
 [tool.uv.sources]
