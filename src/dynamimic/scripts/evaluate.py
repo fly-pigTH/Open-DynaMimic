@@ -156,7 +156,6 @@ def _eval_segments_batched(
 
         actions = actor(actor_td)
         traj_actions.append(actions[:n_active].clone())
-        traj_alive.append(active_now.clone())
 
         # Step simulator manually WITHOUT auto-reset corrupting state measurements!
         # Since play env has auto_reset=True, we read pre-reset reward/term from
@@ -173,6 +172,8 @@ def _eval_segments_batched(
         newly_failed = active_now & step_fail
         failed |= newly_failed
         surviving = active_now & ~step_fail
+        # Record surviving (post-step) so auto-reset discontinuities are excluded from WM MSE
+        traj_alive.append(surviving.clone())
 
         # Accumulate return on active steps (including final step's reward if surviving)
         rew_sum += torch.where(surviving, rewards[:n_active].double(), 0.0)
