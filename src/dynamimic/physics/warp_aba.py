@@ -698,30 +698,30 @@ def _aba_integrate_substep_kernel(
   # without ever clipping physical humanoid states.
   g_root = wp.transpose(R0) * gravity_w
   alpha_b = wp.vec3(
-    wp.clamp(a0_w[0], -2000.0, 2000.0),
-    wp.clamp(a0_w[1], -2000.0, 2000.0),
-    wp.clamp(a0_w[2], -2000.0, 2000.0),
+    wp.clamp(a0_w[0], -10000.0, 10000.0),
+    wp.clamp(a0_w[1], -10000.0, 10000.0),
+    wp.clamp(a0_w[2], -10000.0, 10000.0),
   )
   a_raw = a0_v + g_root + wp.cross(vw0, vl0)
   a_class_b = wp.vec3(
-    wp.clamp(a_raw[0], -500.0, 500.0),
-    wp.clamp(a_raw[1], -500.0, 500.0),
-    wp.clamp(a_raw[2], -500.0, 500.0),
+    wp.clamp(a_raw[0], -5000.0, 5000.0),
+    wp.clamp(a_raw[1], -5000.0, 5000.0),
+    wp.clamp(a_raw[2], -5000.0, 5000.0),
   )
 
   v_w = _quat_apply(q0, vl0)
   a_w = _quat_apply(q0, a_class_b)
   nv_w_raw = v_w + dt * a_w
   nv_w = wp.vec3(
-    wp.clamp(nv_w_raw[0], -50.0, 50.0),
-    wp.clamp(nv_w_raw[1], -50.0, 50.0),
-    wp.clamp(nv_w_raw[2], -50.0, 50.0),
+    wp.clamp(nv_w_raw[0], -100.0, 100.0),
+    wp.clamp(nv_w_raw[1], -100.0, 100.0),
+    wp.clamp(nv_w_raw[2], -100.0, 100.0),
   )
   nw_b_raw = vw0 + dt * alpha_b
   nw_b = wp.vec3(
-    wp.clamp(nw_b_raw[0], -100.0, 100.0),
-    wp.clamp(nw_b_raw[1], -100.0, 100.0),
-    wp.clamp(nw_b_raw[2], -100.0, 100.0),
+    wp.clamp(nw_b_raw[0], -200.0, 200.0),
+    wp.clamp(nw_b_raw[1], -200.0, 200.0),
+    wp.clamp(nw_b_raw[2], -200.0, 200.0),
   )
 
   next_root_pos[tid] = root_pos[tid] + dt * nv_w
@@ -732,8 +732,8 @@ def _aba_integrate_substep_kernel(
   next_w_b[tid] = nw_b
 
   for j in range(num_joints):
-    qdd_j = wp.clamp(qdd_arr[tid, j], -5000.0, 5000.0)
-    nvj = wp.clamp(vj[tid, j] + dt * qdd_j, -100.0, 100.0)
+    qdd_j = wp.clamp(qdd_arr[tid, j], -100000.0, 100000.0)
+    nvj = wp.clamp(vj[tid, j] + dt * qdd_j, -200.0, 200.0)
     next_vj[tid, j] = nvj
     next_qj[tid, j] = qj[tid, j] + dt * nvj
 
