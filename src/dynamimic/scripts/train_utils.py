@@ -46,4 +46,8 @@ def create_env(
   """Set ``env_cfg.scene.num_envs`` and build a wrapped RL environment."""
   env_cfg.scene.num_envs = num_envs
   env = ManagerBasedRlEnv(cfg=env_cfg, device=device)
+  # Suppress noisy per-substep solver-iteration overflow prints in MuJoCo Warp 4.0
+  wp_opt = getattr(getattr(env.sim, "wp_model", None), "opt", None)
+  if wp_opt is not None and hasattr(wp_opt, "warn_overflow"):
+    wp_opt.warn_overflow = 0
   return RslRlVecEnvWrapper(env)

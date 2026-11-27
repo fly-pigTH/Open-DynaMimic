@@ -4,7 +4,8 @@ export DYNAMIMIC_WS="$DYNAMIMIC_HOME/dynamimic_ws"
 export DYNAMIMIC_REPO="$DYNAMIMIC_WS/dynamimic"
 export UV_PROJECT_ENVIRONMENT="$DYNAMIMIC_REPO/.venv"
 export UV_CACHE_DIR="$DYNAMIMIC_HOME/.cache/uv"
-export UV_DEFAULT_INDEX="https://pypi.tuna.tsinghua.edu.cn/simple"
+export UV_DEFAULT_INDEX="https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+export UV_CONCURRENT_DOWNLOADS=2
 export UV_PYTHON_INSTALL_DIR="$DYNAMIMIC_HOME/.local/share/uv/python"
 export XDG_CACHE_HOME="$DYNAMIMIC_HOME/.cache"
 export XDG_DATA_HOME="$DYNAMIMIC_HOME/.local/share"
@@ -28,6 +29,7 @@ export HF_ENDPOINT="https://hf-mirror.com"
 export WANDB_MODE="offline"
 export WANDB_DIR="$DYNAMIMIC_WS/runs/wandb"
 export PIP_DISABLE_PIP_VERSION_CHECK=1
+export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=4
 export MKL_NUM_THREADS=4
 mkdir -p "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR" "$TMPDIR" "$WARP_CACHE_DIR" "$WANDB_DIR" "$DYNAMIMIC_WS/runs" "$DYNAMIMIC_WS/data"

@@ -338,6 +338,9 @@ def evaluate_checkpoint(
   env_cfg.commands["motion"].joint_position_range = (0.0, 0.0)
 
   base_env = ManagerBasedRlEnv(cfg=env_cfg, device=device)
+  wp_opt = getattr(getattr(base_env.sim, "wp_model", None), "opt", None)
+  if wp_opt is not None and hasattr(wp_opt, "warn_overflow"):
+    wp_opt.warn_overflow = 0
   env = RslRlVecEnvWrapper(base_env)
   try:
     wm = build_world_model(runner_cfg, env, device)
