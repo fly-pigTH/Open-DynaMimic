@@ -1,0 +1,22 @@
+"""Register SuperMimic and DynaMimic tasks in mjlab."""
+
+from mjlab.tasks.registry import load_rl_cfg, register_mjlab_task
+
+from .env_cfgs import dynamimic_env_cfg, gencoord_env_cfg, maxcoord_env_cfg
+
+BASE_TASK_ID = "Mjlab-Tracking-Flat-Unitree-G1"
+
+for _task_id, _fn in (
+  ("SuperMimic-GenCoord-G1", gencoord_env_cfg),
+  ("SuperMimic-MaxCoord-G1", maxcoord_env_cfg),
+  ("DynaMimic-G1", dynamimic_env_cfg),
+):
+  try:
+    register_mjlab_task(
+      task_id=_task_id,
+      env_cfg=_fn(play=False),
+      play_env_cfg=_fn(play=True),
+      rl_cfg=load_rl_cfg(BASE_TASK_ID),
+    )
+  except ValueError:
+    pass
