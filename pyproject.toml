@@ -1,0 +1,45 @@
+[build-system]
+requires = ["uv_build>=0.8.19,<0.9.0"]
+build-backend = "uv_build"
+
+[project]
+name = "dynamimic"
+version = "0.1.0"
+description = "Reproduction of DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking (arXiv:2611.32944) on mjlab."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "mjlab",
+    "matplotlib>=3.9",
+    "ruff>=0.14.10",
+    "viser>=1.0.24",
+]
+
+[project.optional-dependencies]
+cu130 = ["mjlab[cu130]"]
+cu126 = ["mjlab[cu126]"]
+cpu = ["mjlab[cpu]"]
+
+[tool.uv]
+conflicts = [
+    [{extra = "cu130"}, {extra = "cu126"}, {extra = "cpu"}],
+]
+
+[tool.uv.sources]
+mjlab = { path = "../mjlab_research", editable = true }
+
+[tool.ruff]
+src = ["src", "tests", "scripts"]
+indent-width = 2
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["B011"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]

@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Paper PDFs / raw extracted text
+refs/*.pdf
+refs/*.txt
+*.pdf
+
+# Data, checkpoints, logs, wandb, renders
+data/
+logs/
+runs/
+wandb/
+*.pt
+*.pth
+*.onnx
+*.npz
+*.npy
+*.csv
+*.mp4
+!results/**/*.csv
+!results/**/*.json
+!results/**/*.md
+!results/**/*.png
+
+# OS / Editor
+.DS_Store
+*.swp
