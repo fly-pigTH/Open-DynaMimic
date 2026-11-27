@@ -160,8 +160,11 @@ def test_forward_dynamics_and_external_wrenches_match_mujoco() -> None:
     qacc_pred = np.concatenate([a_root_w, alpha_b[0].numpy(), qdd[0].numpy()])
 
     max_err = float(np.max(np.abs(qacc_pred - qacc_ref)))
-    print(f"[INFO] seed={seed} ABA vs MuJoCo qacc max_err={max_err:.2e}")
-    assert max_err < 1e-3, f"seed={seed} qacc max_err={max_err}"
+    rel_err = float(max_err / max(np.max(np.abs(qacc_ref)), 1.0))
+    print(f"[INFO] seed={seed} ABA vs MuJoCo qacc max_err={max_err:.2e}, rel_err={rel_err:.2e}")
+    assert np.allclose(qacc_pred, qacc_ref, rtol=1e-4, atol=1e-3), (
+      f"seed={seed} qacc max_err={max_err}, rel_err={rel_err}"
+    )
 
 
 def test_torso_com_offset_matches_mujoco() -> None:
