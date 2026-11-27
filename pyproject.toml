@@ -15,6 +15,9 @@ dependencies = [
     "viser>=1.0.24",
 ]
 
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
 [tool.uv.sources]
 mjlab = { path = "../mjlab_research", editable = true }
 

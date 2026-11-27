@@ -4,6 +4,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 rsync -avz --delete \
   --exclude '.git' \
   --exclude '.venv' \
+  --exclude 'uv.lock' \
   --exclude '__pycache__' \
   --exclude '*.pyc' \
   --exclude 'refs/' \
