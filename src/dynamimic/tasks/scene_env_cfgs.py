@@ -175,8 +175,8 @@ def _patch_parkour_scene(
 
   cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 128)
   cfg.sim.njmax = max(cfg.sim.njmax or 250, 600)
-  # On steep real GRAIL staircases (18 cm risers) and curbs (29 cm edges), horizontal XY reset
-  # jitter embeds feet inside solid vertical risers; keep orientation/vel/joint DR while zeroing XY.
+  # On steep multi-box parkour setups, horizontal XY reset jitter embeds feet inside boxes;
+  # keep orientation/vel/joint DR while zeroing XY.
   if cfg.commands["motion"].pose_range:
     pr = dict(cfg.commands["motion"].pose_range)
     pr["x"] = (0.0, 0.0)
@@ -307,8 +307,11 @@ def _patch_grail_scene(
       geom.condim = 3
       return TerrainOutput(origin=np.array([10.0, 10.0, 0.0], dtype=np.float64), geometries=[])
 
-  cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 128)
-  cfg.sim.njmax = max(cfg.sim.njmax or 250, 600)
+  cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 192)
+  cfg.sim.njmax = max(cfg.sim.njmax or 250, 800)
+  # Real GRAIL staircases (up to 1.48 m) + curbs require deeper solver convergence than flat ground
+  cfg.sim.mujoco.iterations = max(cfg.sim.mujoco.iterations, 20)
+  cfg.sim.mujoco.ls_iterations = max(cfg.sim.mujoco.ls_iterations, 30)
   # On steep real GRAIL staircases (18 cm risers) and curbs (29 cm edges), horizontal XY reset
   # jitter embeds feet inside solid vertical risers; keep orientation/vel/joint DR while zeroing XY.
   if cfg.commands["motion"].pose_range:

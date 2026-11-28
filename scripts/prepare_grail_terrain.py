@@ -10,9 +10,11 @@ Downloads a deterministic, balanced representative subset from
 For each of the 36 real GRAIL OpenUSD terrain assets:
   1. Extracts world-space (vertices, triangles) via `pxr.Usd` + `objects/*.pkl`
      (`root_quat` in wxyz, `root_pos`, `scale`).
-  2. Packs all 36 terrains onto a 6 x 6 spatial grid (10.0 m cell spacing -> +/-30 m)
-     and rasterizes the exact top surface `z_top(x, y)` onto a unified 0.04 m grid
-     (1501 x 1501) using exact barycentric triangle rasterization.
+  2. Packs all 36 terrains onto a 6 x 6 spatial grid (10.0 m cell spacing -> +/-32 m)
+     and rasterizes the exact top surface `z_top(x, y)` onto a unified 0.08 m grid
+     (801 x 801) using exact barycentric triangle rasterization (0.08 m avoids MuJoCo Warp
+     per-pair heightfield contact overflow on steep 1.48 m staircases while preserving
+     ~3.5 grid cells per stair tread and 0.000 mm hfield/HeightMapField parity).
   3. Saves `heightfield.npy` (shared bit-identically by MuJoCo `mjGEOM_HFIELD` and
      differentiable `HeightMapField`, guaranteeing 0.000 mm geometry mismatch!).
   4. Interpolates all ~144 physics-validated GRAIL G1 trajectories (`robot/*.pkl`,
@@ -218,7 +220,7 @@ def main() -> None:
   parser.add_argument("--assets-per-cat", type=int, default=12)
   parser.add_argument("--clips-per-asset", type=int, default=4)
   parser.add_argument("--cell-spacing", type=float, default=10.0)
-  parser.add_argument("--hfield-res", type=float, default=0.04)
+  parser.add_argument("--hfield-res", type=float, default=0.08)
   args = parser.parse_args()
 
   raw_dir = args.raw_dir
