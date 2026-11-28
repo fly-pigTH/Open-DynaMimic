@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Launch Phase 1 controlled LAFAN1 G1 experiments across 4 GPUs on gpu-node.
+# Launch Phase 1 controlled LAFAN1 G1 experiments across 4 GPUs (override GPU0..GPU3 as needed).
 set -euo pipefail
 
-source ~/dynamimic_ws/dynamimic/scripts/remote_env.sh
-cd ~/dynamimic_ws/dynamimic
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/remote_env.sh"
+cd "${DYNAMIMIC_REPO}"
 
-MOTION_DIR=~/dynamimic_ws/data/lafan1_g1/packed
-RUN_ROOT=~/dynamimic_ws/runs
+MOTION_DIR="${MOTION_DIR:-$DYNAMIMIC_WS/data/lafan1_g1/packed}"
+RUN_ROOT="${RUN_ROOT:-$DYNAMIMIC_WS/runs}"
 LOG_ROOT="${RUN_ROOT}/logs"
 mkdir -p "${LOG_ROOT}"
+
+GPU0="${GPU0:-4}"
+GPU1="${GPU1:-5}"
+GPU2="${GPU2:-6}"
+GPU3="${GPU3:-7}"
 
 MAX_ITERS="${MAX_ITERS:-30000}"
 LOG_INT="${LOG_INT:-250}"
@@ -37,21 +43,21 @@ launch_job() {
   echo "[LAUNCH] GPU ${gpu} | ${name} | PID=$! | log=${log_file}"
 }
 
-# GPU 4: SuperMimic baseline
-launch_job 4 exp_lafan_supermimic SuperMimic-GenCoord-G1 \
+# GPU0: SuperMimic baseline
+launch_job "${GPU0}" exp_lafan_supermimic SuperMimic-GenCoord-G1 \
   --runner.world-model-type supermimic
 
-# GPU 5: DynaMimic (full physics-informed world model)
-launch_job 5 exp_lafan_dynamimic DynaMimic-G1 \
+# GPU1: DynaMimic (full physics-informed world model)
+launch_job "${GPU1}" exp_lafan_dynamimic DynaMimic-G1 \
   --runner.world-model-type dynamimic
 
-# GPU 6: DynaMimic w/o contact loss (Table 5 ablation)
-launch_job 6 exp_lafan_dyn_nowrench DynaMimic-G1 \
+# GPU2: DynaMimic w/o contact loss (Table 5 ablation)
+launch_job "${GPU2}" exp_lafan_dyn_nowrench DynaMimic-G1 \
   --runner.world-model-type dynamimic \
   --runner.wm.wrench-loss-weight 0.0
 
-# GPU 7: SuperMimic w/ link inputs (Table 5 ablation)
-launch_job 7 exp_lafan_sm_links SuperMimic-GenCoord-G1 \
+# GPU3: SuperMimic w/ link inputs (Table 5 ablation)
+launch_job "${GPU3}" exp_lafan_sm_links SuperMimic-GenCoord-G1 \
   --runner.world-model-type supermimic_links
 
 sleep 15

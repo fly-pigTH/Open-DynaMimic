@@ -31,4 +31,5 @@ wandb/
 
 # OS / Editor
 .DS_Store
+.vscode/
 *.swp

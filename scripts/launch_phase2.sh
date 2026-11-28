@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Launch individual Phase 2 jobs (Terrain benchmark + DynaMimic w/o forward dynamics)
-# onto specified GPUs (strictly within 4 GPUs) as Phase 1 slots free up.
+# Launch individual Phase 2 jobs (Terrain benchmark + DynaMimic w/o forward dynamics).
+# Usage: bash scripts/launch_phase2.sh <job_name> <gpu_id>
 set -euo pipefail
 
-source ~/dynamimic_ws/dynamimic/scripts/remote_env.sh
-cd ~/dynamimic_ws/dynamimic
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/remote_env.sh"
+cd "${DYNAMIMIC_REPO}"
 
-LAFAN_DIR=~/dynamimic_ws/data/lafan1_g1/packed
-TERRAIN_DIR=~/dynamimic_ws/data/terrain_course_g1
-RUN_ROOT=~/dynamimic_ws/runs
+LAFAN_DIR="${LAFAN_DIR:-$DYNAMIMIC_WS/data/lafan1_g1/packed}"
+TERRAIN_DIR="${TERRAIN_DIR:-$DYNAMIMIC_WS/data/terrain_course_g1}"
+RUN_ROOT="${RUN_ROOT:-$DYNAMIMIC_WS/runs}"
 LOG_ROOT="${RUN_ROOT}/logs"
 mkdir -p "${LOG_ROOT}"
 
 JOB="${1:?Usage: launch_phase2.sh <job_name> <gpu_id>}"
 GPU="${2:?Usage: launch_phase2.sh <job_name> <gpu_id>}"
-
-if [[ "${GPU}" != "4" && "${GPU}" != "5" && "${GPU}" != "6" && "${GPU}" != "7" ]]; then
-  echo "ERROR: GPU must be in {4, 5, 6, 7}, got ${GPU}" >&2
-  exit 1
-fi
 
 run_dir="${RUN_ROOT}/${JOB}"
 log_file="${LOG_ROOT}/${JOB}.log"

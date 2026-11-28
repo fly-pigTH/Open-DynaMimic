@@ -6,16 +6,17 @@
 #   4) Train & evaluate exp_lafan_dyn_nofd (DynaMimic w/o forward dynamics, 30k steps)
 set -euo pipefail
 
-source ~/dynamimic_ws/dynamimic/scripts/remote_env.sh
-cd ~/dynamimic_ws/dynamimic
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/remote_env.sh"
+cd "${DYNAMIMIC_REPO}"
 
-LAFAN_DIR=~/dynamimic_ws/data/lafan1_g1/packed
-TERRAIN_DIR=~/dynamimic_ws/data/terrain_course_g1
-RUN_ROOT=~/dynamimic_ws/runs
+LAFAN_DIR="${LAFAN_DIR:-$DYNAMIMIC_WS/data/lafan1_g1/packed}"
+TERRAIN_DIR="${TERRAIN_DIR:-$DYNAMIMIC_WS/data/terrain_course_g1}"
+RUN_ROOT="${RUN_ROOT:-$DYNAMIMIC_WS/runs}"
 LOG_ROOT="${RUN_ROOT}/logs"
 mkdir -p "${LOG_ROOT}"
 
-export CUDA_VISIBLE_DEVICES=7
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-7}"
 
 if [ ! -f "${RUN_ROOT}/exp_lafan_sm_links/milestone_eval.json" ]; then
   echo "=== [1/4] Evaluating exp_lafan_sm_links ==="
