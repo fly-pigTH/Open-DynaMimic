@@ -175,6 +175,14 @@ def _patch_parkour_scene(
 
   cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 128)
   cfg.sim.njmax = max(cfg.sim.njmax or 250, 600)
+  # On steep real GRAIL staircases (18 cm risers) and curbs (29 cm edges), horizontal XY reset
+  # jitter embeds feet inside solid vertical risers; keep orientation/vel/joint DR while zeroing XY.
+  if cfg.commands["motion"].pose_range:
+    pr = dict(cfg.commands["motion"].pose_range)
+    pr["x"] = (0.0, 0.0)
+    pr["y"] = (0.0, 0.0)
+    pr["z"] = (0.0, 0.02)
+    cfg.commands["motion"].pose_range = pr
   cfg.scene.terrain = TerrainEntityCfg(
     terrain_type="generator",
     terrain_generator=TerrainGeneratorCfg(
@@ -301,6 +309,14 @@ def _patch_grail_scene(
 
   cfg.sim.nconmax = max(cfg.sim.nconmax or 35, 128)
   cfg.sim.njmax = max(cfg.sim.njmax or 250, 600)
+  # On steep real GRAIL staircases (18 cm risers) and curbs (29 cm edges), horizontal XY reset
+  # jitter embeds feet inside solid vertical risers; keep orientation/vel/joint DR while zeroing XY.
+  if cfg.commands["motion"].pose_range:
+    pr = dict(cfg.commands["motion"].pose_range)
+    pr["x"] = (0.0, 0.0)
+    pr["y"] = (0.0, 0.0)
+    pr["z"] = (0.0, 0.02)
+    cfg.commands["motion"].pose_range = pr
   cfg.scene.terrain = TerrainEntityCfg(
     terrain_type="generator",
     terrain_generator=TerrainGeneratorCfg(
