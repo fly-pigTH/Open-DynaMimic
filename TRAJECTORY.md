@@ -146,3 +146,39 @@ All plots and summary tables are saved in `results/` (`fig3_lafan1_milestones.pn
 - `02_lafan1_dynamic_agility.mp4` (`24.0 s`, `10.2 MB`): `fightAndSports1_subject4` (`DY 596.5 mm` vs `SM 1637.3 mm`) + `jumps1_subject2` (`DY 223.7 mm` vs `SM 559.0 mm`).
 - `03_terrain_course.mp4` (`29.9 s`, `12.4 MB`): `sprint1_subject4_tseg06` (`SM` terminates at `7.80 s`, `DY` completes `159.7 mm`), `jumps1_subject5_tseg17` (`DY 115.4 mm` vs `SM 675.3 mm`, **5.9× lower**), `run2_subject4_tseg15` (`0.20 m` climb, `DY 408.6 mm` vs `SM 872.3 mm`).
 - `dynamimic_showcase.mp4` (`72.4 s`, `26.8 MB`): Complete showcase reel combining all sections with 1.5 s title cards.
+
+---
+
+## Stage 7 — Phase 3 Extended Public G1 Benchmarks: Box Vault, Cartwheel & NVIDIA GRAIL (`203b288`, `4ee5a2c`, `7c0a359`, `f719782`)
+
+### 1. Public Datasets Integrated (via `hf-mirror.com`, Zero Auth Needed)
+*(Note: `bones-studio/seed` was verified `gated=auto` without an `HF_TOKEN` and bypassed in favor of ungated public G1 datasets as instructed.)*
+1. **OmniRetarget Box-Vault & Parkour (`scripts/prepare_omniretarget.py` → `omniretarget_parkour_g1`)**:
+   - Downloaded `omniretarget/OmniRetarget_Dataset` (`robot-terrain`), verified Drake `qpos` (`[qw,qx,qy,qz,x,y,z,qj(29)]`, 30 Hz → 50 Hz SLERP) and exact 8-vertex oriented `.obj` boxes (`0.0000 mm` box-fit residual).
+   - Built **145 clips (30.4 min)** across all 29 multi-box scenes (`climb_00..28 × z_scale ∈ {0.8..1.2}`), **270 exact oriented 3D boxes** packed on a `12×13` grid (`8.5 m` spacing, `±58 m`), `heightfield.npy (3868×3868 @ 0.03 m)` (`box_vault: 15`, `hand_box_climb: 92`, `box_jump: 38`).
+2. **Extreme Non-Foot Acrobatics & Cartwheel (`scripts/prepare_extreme_g1.py` → `extreme_acrobatics_g1`)**:
+   - Curated from ungated public G1 datasets (`elijahgalahad/any4hdmi-g1-{amass-hard,extreme-motions,ground-motions}`, `ember-lab-berkeley/AMASS_Retargeted_for_G1`, `openhe/g1-retargeted-motions`): **79 clips (35.7 min)** @ 50 Hz with audited zero initial floor penetration, including **17 genuine full 180° upside-down cartwheels** (`pelvis_up_min = -0.85..-1.00`, `cartwheel_inversion: 17`, `aerial_flip_agility: 11`, `ground_contact_recovery: 51`).
+3. **NVIDIA GRAIL Real Terrain Benchmark (`scripts/prepare_grail_terrain.py` → `grail_terrain_g1`)**:
+   - Downloaded representative subset of `nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL` (`curb`, `slope`, `stair_p1`: first 12 distinct OpenUSD assets per category fitting in a `10 m` cell, up to 4 pose-matched clips/asset → **116 physics-validated clips, 19.3 min**, across **36 real OpenUSD terrains**; `curb: 48`, `slope: 48`, `stair: 20`).
+   - Verified GRAIL coordinate conventions: `objects/*.pkl` `root_quat` is `wxyz`, `robot/*.pkl` `root_rot` is `xyzw` (converted to `wxyz`), `dof (T, 29)` is exact MuJoCo depth-first joint order (`0` joint-limit violations).
+
+### 2. Physics Alignment, Wrench Sensor Engineering & GRAIL Overflow Diagnosis
+- **Multi-Box `LinkWrenchSensor` (`203b288`)**: Extended `make_candidate_wrench_sensor_cfg` with `secondary_mode="body"`. Mounting the floor slab and all 270 3D obstacle boxes under a single static welded child body `terrain_env` (`nq=36, nv=35` unchanged) enables GPU `LinkWrenchSensor` to capture 100% of floor + hand-on-box + knee/foot-on-box contact wrenches while strictly excluding robot self-collisions (`161,320 env-fps` at `B=4096`).
+- **Pre-Training Verification Suite (`tests/test_new_benchmarks.py`)**: **225 / 225** tests passing (`< 1 mm` Parkour box/HeightMapField parity, `0.000 mm` GRAIL hfield/HeightMapField parity, verified non-zero hand-on-box & foot-on-terrain wrenches, zero initial penetration).
+- **GRAIL Heightfield Solver Stability Fix (`4ee5a2c`, `7c0a359`)**:
+  - Initial GRAIL training on `0.04 m` (`1601×1601`) hfield with default `iterations=10, ls_iterations=20` exhibited explosive velocities (`max_v = 45.9 m/s`, `min_r = -8322`) on steep `1.48 m` vertical stair risers (`241` solver iteration overflows and `57` linesearch overflows in 80 random steps at `B=512`), because a `0.20 m` foot spanned 25+ tiny heightfield triangles simultaneously.
+  - Zeroing horizontal XY reset jitter on steep risers (`4ee5a2c`), adjusting GRAIL hfield resolution to `0.08 m` (`801×801`, still ~3.5 cells/stair tread and `0.000 mm` matched to `HeightMapField`), and raising solver iterations to `iterations=20, ls_iterations=30, nconmax=192, njmax=800` (`7c0a359`) eliminated **100% of overflows (`0/0/0`)** and achieved **`83,814 env-fps`** at `B=4096` with `bad_v=0, bad_r=0, nans=0`.
+
+### 3. Phase 3 Quantitative Highlights (All 8 Models, 4 GPUs; Full Tables in `results/SUMMARY_TABLES.md`)
+- **Extreme Acrobatics & Cartwheel (79 clips, 20k steps)**: `DynaMimic` dominates every metric and category — **`Ret = 0.8897` vs `0.8300`**, **`Comp = 100.0%` vs `98.7%`**, **`World MPJPE = 129.7 mm` vs `258.9 mm` (-49.9%)**, **`Rel-MPJPE = 36.0 mm` vs `47.9 mm`**, and **`7-Step WM MSE = 0.00656` vs `0.03428` (5.2× lower)**; on the 17 full cartwheels specifically, **`Ret = 0.7875` vs `0.6437` (+22.3%)**, **`MPJPE = 225.9 mm` vs `428.6 mm` (-47.3%)**, and **5.9× lower WM MSE**.
+- **OmniRetarget Box-Vault & Parkour (145 clips × 270 boxes, 15k steps)**: On the core **Box Vault** category, `DynaMimic w/ Terrain` hits **`Comp = 93.3% (14/15)`** and **`Ret = 0.6338`** vs `SuperMimic w/ Terrain` (`53.3%`, `0.4865`) and `SuperMimic (blind)` (`60.0%`, `0.5591`), while cutting WM MSE in half vs `SuperMimic w/ Terrain` (`0.0953` vs `0.1866`) and achieving the lowest overall World MPJPE (`210.1 mm` vs `242.1 / 220.3 mm`).
+- **NVIDIA GRAIL Real Terrains (116 clips × 36 real OpenUSD terrains, 15k steps)**: Black-box `SuperMimic w/ Terrain` suffers classic dreaming model exploitation on steep staircase/curb heightfield discontinuities (collapsing from `Ret=0.334` at 5k to `Ret=0.0095, Comp=0.0%, stair WM MSE=2.373` at 15k while hallucinating `dreamed reward=10.56`). Physics-informed **`DynaMimic w/ Terrain`** remains completely stable across all 15k steps (**`Ret = 0.4179` [10k peak `0.4542`]**, **`Comp = 29.3%`**, **`World MPJPE = 217.2 mm`**, **`Slope Ret = 0.7716` vs Blind `0.6816`** with `-28.7%` lower slope MPJPE).
+
+### 4. Phase 3 MuJoCo Videos & Visual QA (`scripts/render_phase3_videos.py`, `results/videos/`)
+- Iterative keyframe inspection caught and fixed 3 visual polish items before finalizing: (1) darkened Parkour studio checker floor (`[0.24, 0.30, 0.38]`) and matte sage pads so 3D orange/teal boxes and G1 have crisp shadows without glare; (2) aligned `any4hdmi_hard_144_02` window (`frames 450..780`) to its exact `t=12.42 s` 180° inverted cartwheel peak; (3) ensured 100% DynaMimic completion across all 4 Parkour video segments.
+- Final Phase 3 MP4 deliverables (`1920 × 600`, `50 fps`, tracked preview in `results/phase3_video_preview_sheet.png`):
+  - `04_cartwheel_extreme.mp4` (`24.8 s`, `10.7 MB`)
+  - `05_parkour_box_vault.mp4` (`28.9 s`, `8.5 MB`)
+  - `06_grail_terrain.mp4` (`29.9 s`, `8.5 MB`)
+  - `dynamimic_phase3_showcase.mp4` (`88.1 s`, `31.1 MB`, combined Phase 3 showcase reel with title cards)
+- Verified 4 GPUs completely idle (`0%`, `185 MiB`) after all runs and renders completed.

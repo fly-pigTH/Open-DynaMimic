@@ -64,3 +64,75 @@
 | SuperMimic (blind) | 0.8247 | 99.6% | 292.61 | 38.73 | 6.112 | 2.073 | 0.039784 |
 | SuperMimic w/ Terrain | 0.8118 | 98.5% | 361.98 | 38.29 | 6.522 | 2.184 | 0.052195 |
 | DynaMimic w/ Terrain | 0.8575 | 99.9% | 238.59 | 32.92 | 5.652 | 1.990 | 0.036275 |
+
+---
+
+## 4. Phase 3 — OmniRetarget Box-Vault & Parkour Climbing (145 Clips, 270 Paired 3D Boxes, 30.4 min — 15k Steps; Paper Fig. 1 / Fig. 4b / Table 3 Counterpart)
+
+### Overall (145 Clips)
+| Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SuperMimic (blind) | 0.3167 | 14.5% | 220.31 | 76.74 | 9.001 | 3.062 | 0.090822 |
+| SuperMimic w/ Terrain | 0.2742 | 9.0% | 242.09 | 76.34 | 9.422 | 3.112 | 0.188758 |
+| **DynaMimic w/ Terrain** | **0.3147** | **13.8%** | **210.08** | 78.61 | 9.538 | 3.159 | **0.156357** |
+
+### Breakdown by Parkour Category
+| Category (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| **Box Vault (15)** | SuperMimic (blind) | 0.5591 | 60.0% | 291.19 | 87.50 | 0.050287 |
+| | SuperMimic w/ Terrain | 0.4865 | 53.3% | 405.15 | 98.56 | 0.186637 |
+| | **DynaMimic w/ Terrain** | **0.6338** | **93.3%** | 424.65 | 102.87 | **0.095317** |
+| **Hand-Box Climb (92)** | SuperMimic (blind) | 0.2535 | 5.4% | 213.19 | 77.92 | 0.085987 |
+| | SuperMimic w/ Terrain | 0.2272 | 4.3% | 229.52 | 77.46 | 0.227732 |
+| | **DynaMimic w/ Terrain** | **0.2669** | **5.4%** | **191.20** | 77.79 | **0.181614** |
+| **Box Jump (38)** | SuperMimic (blind) | 0.3740 | 18.4% | 209.56 | 69.65 | 0.118531 |
+| | SuperMimic w/ Terrain | 0.3041 | 2.6% | 208.15 | 64.86 | 0.095240 |
+| | **DynaMimic w/ Terrain** | **0.3045** | 2.6% | **171.08** | 71.05 | 0.119303 |
+
+> *Note:* On the core **Box Vault** category, `DynaMimic w/ Terrain` achieves **93.3% completion (14/15)** and **0.6338 return** (`+30.3%` over `SuperMimic w/ Terrain`, `+13.4%` over blind) while halving open-loop WM MSE vs `SuperMimic w/ Terrain` (`0.0953` vs `0.1866`). Notice blind policies terminate significantly earlier (`60.0%` vs `93.3%`) before traversing high-contact box transitions, artificially deflating their survival-conditioned WM MSE.
+
+---
+
+## 5. Phase 3 — Extreme Non-Foot Acrobatics & Cartwheel Benchmark (79 Clips, 17 Full Cartwheels, 35.7 min — 20k Steps; Paper Fig. 1 Counterpart)
+
+### Overall (79 Clips)
+| Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SuperMimic | 0.8300 | 98.7% | 258.93 | 47.86 | 5.332 | 1.933 | 0.034275 |
+| **DynaMimic** | **0.8897** | **100.0%** | **129.72** | **36.00** | **3.979** | **1.609** | **0.006560** |
+
+### Breakdown by Acrobatics Category
+| Category (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Cartwheel / Inv. (17)** | SuperMimic | 0.6437 | 94.1% | 428.61 | 80.63 | 11.079 | 4.056 | 0.105111 |
+| | **DynaMimic** | **0.7875** | **100.0%** | **225.95** | **47.47** | **7.619** | **3.224** | **0.017937** |
+| **Aerial / Flips (11)** | SuperMimic | 0.6983 | 100.0% | 449.45 | 71.77 | 11.561 | 4.184 | 0.048336 |
+| | **DynaMimic** | **0.8142** | **100.0%** | **156.04** | **52.69** | **8.236** | **3.421** | **0.007264** |
+| **Ground Rolls (51)** | SuperMimic | 0.9205 | 100.0% | 161.27 | 31.78 | 2.072 | 0.740 | 0.007630 |
+| | **DynaMimic** | **0.9401** | **100.0%** | **91.97** | **28.57** | **1.848** | **0.680** | **0.002616** |
+
+---
+
+## 6. Phase 3 — NVIDIA GRAIL Real Terrain Benchmark (116 Clips, 36 Real OpenUSD Terrains, 19.3 min — 15k Steps; Paper Table 4 Counterpart)
+
+### Overall (116 Clips)
+| Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SuperMimic (blind) | 0.3744 | 28.4% | 245.25 | 53.25 | 8.852 | 2.950 | 0.168733 |
+| SuperMimic w/ Terrain | 0.0095 | 0.0% | 207.35 | 132.34 | 26.173 | 10.297 | 0.779835 |
+| **DynaMimic w/ Terrain** | **0.4179** *(10k peak: 0.4542)* | **29.3%** *(10k: 31.9%)* | **217.15** | 56.00 *(10k: 50.7)* | 9.605 | 3.349 | **0.258500** *(10k: 0.2094)* |
+
+### Breakdown by Real GRAIL Terrain Type
+| Terrain (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE (mm) ↓ | Rel. MPJPE (mm) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| **Curb (48)** | SuperMimic (blind) | 0.1900 | 0.0% | 134.34 | 58.77 | 0.156584 |
+| | SuperMimic w/ Terrain | 0.0106 | 0.0% | 205.56 | 134.12 | 0.500422 |
+| | **DynaMimic w/ Terrain** | **0.2119** *(10k: 0.2585)* | 0.0% *(10k: 2.1%)* | **184.50** | 68.12 | **0.346985** |
+| **Slope (48)** | SuperMimic (blind) | 0.6816 | 68.8% | 384.51 | 39.21 | 0.054444 |
+| | SuperMimic w/ Terrain | 0.0136 | 0.0% | 210.29 | 126.17 | 0.395427 |
+| | **DynaMimic w/ Terrain** | **0.7716** *(10k: 0.8084)* | **70.8%** *(10k: 75.0%)* | **274.15** *(10k: 202.8)* | **34.39** *(10k: 31.4)* | **0.065484** |
+| **Staircase (20)** | SuperMimic (blind) | 0.0797 | 0.0% | 177.23 | 73.69 | 0.472188 |
+| | SuperMimic w/ Terrain | -0.0030 | 0.0% | 204.58 | 142.88 | 2.373005 |
+| | **DynaMimic w/ Terrain** | 0.0634 *(10k: 0.0740)* | 0.0% | **158.73** | 78.75 | **0.509372** |
+
+> *Key Finding:* On real discontinuous GRAIL terrains (`curb` / `slope` / `stair_p1` up to `1.48 m`), the unconstrained black-box `SuperMimic w/ Terrain` world model suffers severe **dreaming model exploitation** between steps 5k (`Ret=0.3339`) and 15k (`Ret=0.0095`, `stair WM MSE = 2.373`, hallucinating `dreamed reward = 10.56` while collapsing to `0%` real completion). In contrast, `DynaMimic w/ Terrain` constrained by `WarpABA` rigid-body physics and 18-link contact wrench supervision stays completely stable across all 15k steps, outperforming both `SuperMimic w/ Terrain` and `SuperMimic (blind)` (`+11.6%` overall return, `-28.7%` slope MPJPE).

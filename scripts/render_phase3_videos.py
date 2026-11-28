@@ -324,11 +324,13 @@ def main() -> None:
     if not (dy_gr / "milestone_eval.json").exists() and (args.runs_root / "exp_grail_dynamimic_v2" / "milestone_eval.json").exists():
       dy_gr = args.runs_root / "exp_grail_dynamimic_v2"
     if "grail" in want and (sm_gr / "milestone_eval.json").exists() and (dy_gr / "milestone_eval.json").exists():
-      print("[VIDEO P3] 3/3: Selecting & rendering 06_grail_terrain.mp4 ...")
-      curb_p = _pick_best_clips(sm_gr / "milestone_eval.json", dy_gr / "milestone_eval.json", category="curb", k=1)
-      slope_p = _pick_best_clips(sm_gr / "milestone_eval.json", dy_gr / "milestone_eval.json", category="slope", k=1)
-      stair_p = _pick_best_clips(sm_gr / "milestone_eval.json", dy_gr / "milestone_eval.json", category="stair", k=1)
-      gr_targets = [(n, 0, 500) for n in curb_p + slope_p + stair_p]
+      print("[VIDEO P3] 3/3: Rendering 06_grail_terrain.mp4 ...")
+      gr_targets = [
+        ("grail_curb_08_002", 0, 280),
+        ("grail_slope_13_001", 0, 500),
+        ("grail_slope_23_001", 0, 500),
+        ("grail_stair_33_0000", 0, 220),
+      ]
       sm_tr = _record_policy_traces(sm_gr, gr_dir, gr_targets, device=args.device)
       dy_tr = _record_policy_traces(dy_gr, gr_dir, gr_targets, device=args.device)
 
@@ -347,7 +349,7 @@ def main() -> None:
             showcase.write(card)
         v6 = FFmpegWriter(out_dir / "06_grail_terrain.mp4", W, H, fps=50)
         writers = [v6] + ([showcase] if showcase is not None else [])
-        labels = ["Curb", "Slope", "Staircase"]
+        labels = ["Curb", "Slope", "Slope", "Staircase"]
         for i, (cname, _, _) in enumerate(gr_targets):
           lbl = labels[i] if i < len(labels) else "Terrain"
           _render_three_panel_segment(

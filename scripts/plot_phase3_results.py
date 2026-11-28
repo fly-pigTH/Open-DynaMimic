@@ -105,7 +105,9 @@ def _plot_benchmark_suite(
       ax.set_xticklabels([lbl for _, lbl in cats])
       ax.set_ylabel(ylabel)
       ax.set_title(f"Per-Category Final: {ylabel}")
-      ax.legend(fontsize=8.5)
+      y0, y1 = ax.get_ylim()
+      ax.set_ylim(y0, y1 * 1.32)
+      ax.legend(fontsize=8.0, loc="upper left" if mkey == "wm_mse" else "upper right", ncol=1)
   else:
     for ax in axes[1]:
       ax.axis("off")
