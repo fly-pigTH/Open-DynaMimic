@@ -38,7 +38,7 @@ class TrainConfig:
     runner_cfg = SuperMimicRunnerCfg()
     if task_id.startswith("SuperMimic"):
       runner_cfg.world_model_type = "supermimic"
-    if "Terrain" in task_id:
+    if any(k in task_id for k in ("Terrain", "Parkour", "GRAIL")):
       runner_cfg.use_terrain = True
     return TrainConfig(env=env_cfg, runner=runner_cfg)
 

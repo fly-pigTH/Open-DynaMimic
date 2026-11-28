@@ -3,6 +3,12 @@
 from mjlab.tasks.registry import load_rl_cfg, register_mjlab_task
 
 from .env_cfgs import dynamimic_env_cfg, gencoord_env_cfg, maxcoord_env_cfg
+from .scene_env_cfgs import (
+  dynamimic_grail_env_cfg,
+  dynamimic_parkour_env_cfg,
+  supermimic_grail_env_cfg,
+  supermimic_parkour_env_cfg,
+)
 from .terrain_env_cfgs import dynamimic_terrain_env_cfg, supermimic_terrain_env_cfg
 
 BASE_TASK_ID = "Mjlab-Tracking-Flat-Unitree-G1"
@@ -13,6 +19,10 @@ for _task_id, _fn in (
   ("DynaMimic-G1", dynamimic_env_cfg),
   ("SuperMimic-Terrain-G1", supermimic_terrain_env_cfg),
   ("DynaMimic-Terrain-G1", dynamimic_terrain_env_cfg),
+  ("SuperMimic-Parkour-G1", supermimic_parkour_env_cfg),
+  ("DynaMimic-Parkour-G1", dynamimic_parkour_env_cfg),
+  ("SuperMimic-GRAIL-G1", supermimic_grail_env_cfg),
+  ("DynaMimic-GRAIL-G1", dynamimic_grail_env_cfg),
 ):
   try:
     register_mjlab_task(

@@ -109,6 +109,11 @@ def evaluate_run_milestones(
       )
       full_sum = _summarize(full_rows)
       entry: dict = {"step": step, "ckpt_dir": str(ckpt_dir), "full_clips": full_sum}
+      cats = sorted({r["category"] for r in full_rows if "category" in r})
+      if cats:
+        entry["clips_by_category"] = {
+          cat: _summarize([r for r in full_rows if r.get("category") == cat]) for cat in cats
+        }
 
       run_segs = bool(segments) and (is_final or eval_milestones_segments)
       if run_segs:
