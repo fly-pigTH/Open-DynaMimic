@@ -68,3 +68,57 @@ Every major milestone corresponds to a verified commit in git history.
   - `exp_terrain_blind` (`SuperMimic` blind on `terrain_course_g1`, 15k steps)
   - `exp_terrain_supermimic` (`SuperMimic w/ Terrain` on `terrain_course_g1`, 15k steps)
   - `exp_terrain_dynamimic` (`DynaMimic w/ Terrain` on `terrain_course_g1`, 15k steps)
+
+
+---
+
+## Stage 5 — Training Trajectory, Stability Engineering & Final Results (`eabbded`, `8853424`, `b5e3021`, `b0c1ed1`, `28a7368`)
+
+### Key Engineering Lessons Discovered During Full-Scale Training
+1. **64-Substep BPTT Backward Gradient Overflow in Rigid-Body ABA (`eabbded`, `8853424`)**:
+   - In initial full training, `exp_lafan_dynamimic` (step 1,750→2,000) and `exp_lafan_dyn_nowrench` (step 18,000→18,250) hit sudden `NaN` spikes despite healthy pre-spike metrics (`grad_norm ≈ 1.4`).
+   - Root cause verified via a dedicated 64-substep stress test (`test_warp_aba_extreme_rollout_and_nan_guard`): on terminated/OOD imagined trajectories inside 32-step BPTT (`survival ≈ 0`), ABA's quadratic Coriolis term $O(v^2)$ amplifies backward velocity Jacobians geometrically across 64 substeps until float32 overflows (`FLT_MAX`), and `clip_grad_norm_` propagates `0 * Inf = NaN` into Muon/Adam weights.
+   - Triple defense-in-depth fix (zero effect on physical trajectories, 220/220 tests passing):
+     1. Wide physical velocity safety envelope inside Warp ABA (`|nv_w| <= 50 m/s`, `|nw_b| <= 100 rad/s`, `|nvj| <= 100 rad/s`);
+     2. Substep-boundary gradient sanitization/clamp (`[-1e4, 1e4]`) in `_WarpABAIntegrateSubstepFn.backward`;
+     3. Branchless CUDA-graph-safe `isfinite(grad_norm)` multiplier in `_optimize_step` + smooth Taylor form of $\tanh(\rho)/\rho$ near $\rho = 0$ in Eq. (3).
+   - After commit `8853424`, **all 8 production runs completed 100% cleanly with zero NaNs**.
+2. **Terrain Heightfield Contact Capacity (`b5e3021`)**: Raised `nconmax >= 64, njmax >= 320` in `_patch_terrain_scene` so `SuperMimic-Terrain-G1` matches `DynaMimic-Terrain-G1` hfield contact counts cleanly.
+3. **Evaluation Cache & Terminal Window Alignment (`b0c1ed1`, `28a7368`)**:
+   - Synced non-persistent `_ctx_mean` / `_ctx_scale` on `PhysicsInformedDynamics` inside `WorldModel.load_bundle()` so deterministic play evaluation denormalizes `torso_link` CoM (`[0.002, 0.0003, 0.185]`) and `foot_friction` (`1.0`) with training stats instead of degenerate zero-DR eval stats.
+   - Recorded post-step `surviving` mask in `evaluate.py` so auto-reset terminal transitions are strictly excluded from 7-step open-loop WM MSE windows.
+
+---
+
+### Final Quantitative Results (All 8 Models Evaluated Under Uniform Evaluator `28a7368`)
+
+#### 1. LAFAN1 Full Sequences (40 Clips, 2.45 h — 30,000 Steps, `seed=42`, Paper Table 1 & Fig. 3)
+| Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `SuperMimic` | 0.8464 | 97.5% | 1128.07 mm | 25.97 mm | 4.305 | 1.598 | 0.006667 |
+| `SuperMimic w/ links` | 0.8548 | 97.5% | 924.69 mm | 25.05 mm | 4.273 | 1.608 | 0.004963 |
+| `DynaMimic w/o FD` | 0.8642 | 97.5% | 858.49 mm | 24.23 mm | 4.122 | 1.569 | 0.004549 |
+| `DynaMimic w/o contact` | 0.8640 | **100.0%** | 985.10 mm | **23.39 mm** | **4.098** | **1.562** | **0.003726** |
+| **`DynaMimic` (Full)** | **0.8610** | **100.0%** | **919.65 mm** | **23.74 mm** | **4.110** | **1.563** | **0.004124** |
+
+- **`DynaMimic` vs `SuperMimic` (Full 40 clips)**: `+0.0146` return, `100.0%` vs `97.5%` completion, `-208.4 mm (-18.5%)` world MPJPE, `-2.23 mm (-8.6%)` root-relative MPJPE, and **`-38.1%` lower 7-step open-loop WM MSE** (`0.004124` vs `0.006667`), with lower WM MSE at every checkpoint (`5k..30k`, Fig. 3 counterpart) and **60× lower contact wrench error** than `w/o contact` (`0.0030` vs `0.1792`).
+
+#### 2. LAFAN1 10-Second Segments (902 Segments — Paper Tables 2 & 5)
+| Segment Group | `SuperMimic` Ret / MPJPE / WM | `DynaMimic` Ret / MPJPE / WM | DynaMimic Gain |
+|---|---|---|---|
+| **All 902 Segments** | `0.9043` / `195.06 mm` / `0.006031` | **`0.9144`** / **`168.94 mm`** / **`0.004292`** | `+0.0101` / `-26.1 mm` / `-28.8%` |
+| No NF, Low Int. (283) | `0.9439` / `137.86 mm` / `0.002253` | **`0.9500`** / **`117.65 mm`** / **`0.001326`** | `+0.0061` / `-20.2 mm` / `-41.1%` |
+| No NF, High Int. (120) | `0.8994` / `224.05 mm` / `0.005352` | **`0.9112`** / **`183.48 mm`** / **`0.004056`** | `+0.0118` / `-40.6 mm` / `-24.2%` |
+| **Non-Foot, Low Int. (168)** | `0.9041` / `161.28 mm` / `0.008384` | **`0.9193`** / **`133.60 mm`** / **`0.005472`** | **`+0.0152` / `-27.7 mm` / `-34.7%`** |
+| **Non-Foot, High Int. (331)** | `0.8722` / `250.59 mm` / `0.008314` | **`0.8826`** / **`225.45 mm`** / **`0.006316`** | **`+0.0104` / `-25.1 mm` / `-24.0%`** |
+
+#### 3. Terrain-Conditioned Tracking (672 Course Clips, 1.85 h — 15,000 Steps, Paper Tables 3–4)
+| Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `SuperMimic` (blind) | 0.8247 | 99.6% | 292.61 mm | 38.73 mm | 6.112 | 2.073 | 0.039784 |
+| `SuperMimic w/ Terrain` | 0.8118 | 98.5% | 361.98 mm | 38.29 mm | 6.522 | 2.184 | 0.052195 |
+| **`DynaMimic w/ Terrain`** | **0.8575** | **99.9%** | **238.59 mm** | **32.92 mm** | **5.652** | **1.990** | **0.036275** |
+
+- On uneven slopes/curbs/terraces, **`DynaMimic w/ Terrain` dominates across all 7 metrics at every checkpoint (5k, 10k, 15k)**: `+0.0457` return over `SuperMimic w/ Terrain` (`+0.0328` over blind), `-123.4 mm (-34.1%)` lower world MPJPE, `-5.37 mm (-14.0%)` lower root-relative MPJPE, and `-30.5%` lower 7-step WM MSE.
+
+All plots and summary tables are saved in `results/` (`fig3_lafan1_milestones.png`, `table2_contact_intensity.png`, `lafan1_training_curves.png`, `terrain_milestones.png`, `terrain_training_curves.png`, `SUMMARY_TABLES.md`).

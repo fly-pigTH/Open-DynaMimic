@@ -144,29 +144,35 @@ def plot_contact_groups(eval_specs: list[tuple[str, Path]], out_dir: Path, fname
   if not loaded:
     return
 
-  fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.4), dpi=160)
+  fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.7), dpi=160)
   x = np.arange(len(groups))
   n_m = len(loaded)
-  w = 0.8 / max(n_m, 1)
+  w = 0.78 / max(n_m, 1)
 
   metrics = [
     ("ret", "Normalized Return (↑)"),
     ("mpjpe_mm", "World MPJPE (mm ↓)"),
     ("wm_mse", "7-Step WM MSE (↓)"),
   ]
-  for ax, (mkey, mtitle) in zip(axes, metrics, strict=True):
+  handles, labels = [], []
+  for idx_ax, (ax, (mkey, mtitle)) in enumerate(zip(axes, metrics, strict=True)):
     for i, (label, bg) in enumerate(loaded):
       vals = [bg[gkey][mkey] for gkey, _ in groups]
       offset = (i - 0.5 * (n_m - 1)) * w
-      ax.bar(x + offset, vals, width=w, label=label, color=_color_for(label, i), alpha=0.9)
+      bar = ax.bar(x + offset, vals, width=w, label=label, color=_color_for(label, i), alpha=0.92)
+      if idx_ax == 0:
+        handles.append(bar[0])
+        labels.append(label)
     ax.set_xticks(x)
     ax.set_xticklabels([glabel for _, glabel in groups], fontsize=8.5)
     ax.set_title(mtitle)
     ax.grid(True, axis="y", alpha=0.3)
-    ax.legend(fontsize=7.5)
+    if mkey == "ret":
+      ax.set_ylim(0.85, 0.96)
 
-  fig.suptitle("LAFAN1 10-Second Segment Analysis by Contact Type × Motion Intensity (Table 2 / 5)", fontsize=11.5, fontweight="bold")
-  fig.tight_layout()
+  fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.94), ncol=len(labels), fontsize=8.5, frameon=True)
+  fig.suptitle("LAFAN1 10-Second Segment Analysis by Contact Type × Motion Intensity (Table 2 / 5)", fontsize=11.5, fontweight="bold", y=0.995)
+  fig.tight_layout(rect=(0, 0, 1, 0.87))
   out = out_dir / fname
   fig.savefig(out)
   plt.close(fig)

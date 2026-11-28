@@ -1,0 +1,112 @@
+{
+  "task_id": "SuperMimic-GenCoord-G1",
+  "runner_cfg": {
+    "wandb_project": "dynamimic",
+    "run_name": "exp_lafan_sm_links",
+    "log_dir": "runs/exp_lafan_sm_links",
+    "use_wandb": false,
+    "wandb_run_path": null,
+    "headless": true,
+    "seed": 42,
+    "buffer_size": 1000,
+    "representation": "gencoord",
+    "world_model_type": "supermimic_links",
+    "actor_obs": "proprio",
+    "log_interval": 250,
+    "save_interval": 2500,
+    "milestone_interval": 5000,
+    "history_length": 10,
+    "termination_softness": 0.05,
+    "action_noise_std": 0.0,
+    "dynamics_hidden_dims": [
+      2048,
+      2048,
+      2048
+    ],
+    "wm": {
+      "lr": 0.0002,
+      "num_batches": 10,
+      "batch_size": 2048,
+      "horizon": 8,
+      "nominal_error_root_pose_pos": 0.01,
+      "nominal_error_root_pose_ori": 0.02,
+      "nominal_error_joint_pos": 0.1,
+      "nominal_error_joint_vel": 3.14,
+      "nominal_error_body_pos": 0.05,
+      "nominal_error_body_rot": 0.1,
+      "nominal_error_body_vel": 1.0,
+      "nominal_error_body_avel": 3.14,
+      "wrench_loss_weight": 1.0,
+      "res_loss_weight": 0.001,
+      "moment_length_scale": 0.1,
+      "res_scale": 5.0,
+      "use_compile": true,
+      "use_cuda_graph": true
+    },
+    "max_iterations": 30000,
+    "replay_ratio": 16,
+    "latent_dim": 32,
+    "actor_hidden_dims": [
+      2048,
+      1024,
+      512,
+      256
+    ],
+    "critic_hidden_dims": [
+      256,
+      128
+    ],
+    "latent_bc_weight": 0.1,
+    "use_terrain": false,
+    "terrain_grid_size": 21,
+    "terrain_spacing": 0.1,
+    "terrain_embed_dim": 64,
+    "tasks": {
+      "velocity": {
+        "lin_vel_x_range": [
+          -1.5,
+          1.5
+        ],
+        "lin_vel_y_range": [
+          -0.5,
+          0.5
+        ],
+        "ang_vel_z_range": [
+          -3.14,
+          3.14
+        ],
+        "window_frames": 25,
+        "command_noise": [
+          0.5,
+          0.5,
+          0.785
+        ]
+      }
+    },
+    "slot_mix": {
+      "motion": 1.0,
+      "velocity": 0.0
+    },
+    "policy": {
+      "lr": 0.0002,
+      "num_batches": 1,
+      "batch_size": 4096,
+      "horizon": 32,
+      "gamma": 0.99,
+      "survival_masking": true,
+      "beta2": 0.95,
+      "grad_clip_value": 0.1,
+      "use_cuda_graph": true,
+      "lam": 0.95
+    },
+    "sampling_mode": "return",
+    "return_sampler": {
+      "gamma": 0.99,
+      "horizon": 20,
+      "memory": 256,
+      "steepness": 25.0,
+      "explore": 0.5,
+      "keep": 0.1
+    }
+  }
+}
