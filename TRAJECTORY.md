@@ -122,3 +122,27 @@ Every major milestone corresponds to a verified commit in git history.
 - On uneven slopes/curbs/terraces, **`DynaMimic w/ Terrain` dominates across all 7 metrics at every checkpoint (5k, 10k, 15k)**: `+0.0457` return over `SuperMimic w/ Terrain` (`+0.0328` over blind), `-123.4 mm (-34.1%)` lower world MPJPE, `-5.37 mm (-14.0%)` lower root-relative MPJPE, and `-30.5%` lower 7-step WM MSE.
 
 All plots and summary tables are saved in `results/` (`fig3_lafan1_milestones.png`, `table2_contact_intensity.png`, `lafan1_training_curves.png`, `terrain_milestones.png`, `terrain_training_curves.png`, `SUMMARY_TABLES.md`).
+
+---
+
+## Stage 6: MuJoCo Offscreen Video Rendering & Visual Verification
+
+### Technical Highlights & Fixes
+1. **Headless NVIDIA EGL Hardware Rendering (`scripts/remote_env.sh`)**:
+   - The `gpu-node` container ships `libEGL_nvidia.so.0` without an ICD JSON under `/usr/share/glvnd/egl_vendor.d/` (and without `libOSMesa`).
+   - Added automatic ICD generation (`$DYNAMIMIC_WS/10_nvidia.json`) and exported `__EGL_VENDOR_LIBRARY_FILENAMES` + `MUJOCO_GL=egl` in `scripts/remote_env.sh`, unlocking fast hardware-accelerated offscreen rendering strictly pinned to GPU 4 (`CUDA_VISIBLE_DEVICES=4 MUJOCO_EGL_DEVICE_ID=4`).
+2. **Synchronized 3-Panel MuJoCo Renderer (`scripts/render_videos.py`)**:
+   - Records deterministic closed-loop `mjlab` trajectories (`qpos`, per-frame world & root-relative MPJPE, exact termination frames) and renders `1920 × 600` @ `50 fps` H.264 (`yuv420p`) side-by-side `[Reference Motion | SuperMimic | DynaMimic]` panels with a smooth tracking camera anchored to the reference pelvis.
+   - Maps a procedural `2048 × 2048` (`1.37 cm/px`) anti-aliased topographic heightfield texture (`0.5 m` grid + `0.035 m` elevation contour lines) directly onto `course_hfield`, verified pixel-aligned with the physical MuJoCo 3D heightfield geometry.
+3. **Iterative Visual QA Pass**:
+   - Extracted and inspected 15 keyframes across both initial and polished renders; fixed 4 visual issues after pass 1:
+     1. Added a soft studio gradient skybox (`mjTEXTURE_SKYBOX`) replacing the black horizon void;
+     2. Upgraded terrain texture from `512` binary masks to `2048` smooth Gaussian-antialiased contours;
+     3. Enforced in-frame windowing guards (`dy_max < 700 mm`, `sm_max < 1850 mm`) so all 3 robots stay centered across `fightAndSports1_subject4` and `jumps1_subject2`;
+     4. Adjusted header typography (`DynaMimic w/ Terrain`) and dimmed terminated panel headers to dark charcoal (`#3E4048`) to clearly separate terminated baselines from active `DynaMimic` panels.
+
+### Rendered Video Deliverables (`results/videos/`, tracked preview in `results/video_preview_sheet.png`)
+- `01_lafan1_floor_recovery.mp4` (`14.0 s`, `4.1 MB`): `fallAndGetUp2_subject2` — `SuperMimic` terminates at `8.00 s` in window (`87.94 s` clip time), while `DynaMimic` recovers cleanly to upright walking (`Rel-MPJPE ~14.6 mm`).
+- `02_lafan1_dynamic_agility.mp4` (`24.0 s`, `10.2 MB`): `fightAndSports1_subject4` (`DY 596.5 mm` vs `SM 1637.3 mm`) + `jumps1_subject2` (`DY 223.7 mm` vs `SM 559.0 mm`).
+- `03_terrain_course.mp4` (`29.9 s`, `12.4 MB`): `sprint1_subject4_tseg06` (`SM` terminates at `7.80 s`, `DY` completes `159.7 mm`), `jumps1_subject5_tseg17` (`DY 115.4 mm` vs `SM 675.3 mm`, **5.9× lower**), `run2_subject4_tseg15` (`0.20 m` climb, `DY 408.6 mm` vs `SM 872.3 mm`).
+- `dynamimic_showcase.mp4` (`72.4 s`, `26.8 MB`): Complete showcase reel combining all sections with 1.5 s title cards.

@@ -32,4 +32,9 @@ export PIP_DISABLE_PIP_VERSION_CHECK=1
 export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=4
 export MKL_NUM_THREADS=4
+export MUJOCO_GL=egl
+export __EGL_VENDOR_LIBRARY_FILENAMES="$DYNAMIMIC_WS/10_nvidia.json"
 mkdir -p "$UV_CACHE_DIR" "$UV_PYTHON_INSTALL_DIR" "$TMPDIR" "$WARP_CACHE_DIR" "$WANDB_DIR" "$DYNAMIMIC_WS/runs" "$DYNAMIMIC_WS/data"
+if [ ! -f "$__EGL_VENDOR_LIBRARY_FILENAMES" ]; then
+  printf '{\n    "file_format_version" : "1.0.0",\n    "ICD" : {\n        "library_path" : "libEGL_nvidia.so.0"\n    }\n}\n' > "$__EGL_VENDOR_LIBRARY_FILENAMES"
+fi

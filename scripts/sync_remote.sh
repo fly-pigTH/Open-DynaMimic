@@ -12,6 +12,7 @@ rsync -avz --delete \
   --exclude 'runs/' \
   --exclude 'data/' \
   --exclude 'wandb/' \
+  --exclude 'results/videos/' \
   --exclude '.pytest_cache/' \
   --exclude '.ruff_cache/' \
   "$REPO_DIR/" "gpu-node:~/dynamimic_ws/dynamimic/"

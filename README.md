@@ -47,6 +47,21 @@ Full end-to-end reproduction of **DynaMimic: A Physics-Informed World Model for 
 
 ---
 
+## Qualitative MuJoCo Rollout Videos (`results/videos/`)
+
+Hardware-accelerated MuJoCo EGL side-by-side `[Reference Motion | SuperMimic | DynaMimic]` renders (`1920 × 600`, `50 fps` 1.0× real-time H.264 MP4) with live per-frame `MPJPE` / `Rel-MPJPE` HUD, synchronized reference-pelvis camera, studio gradient skybox, and 2K anti-aliased topographic heightfield contours:
+
+| Video | Duration | Size | Clips & Highlights |
+|---|---:|---:|---|
+| `results/videos/dynamimic_showcase.mp4` | 72.4 s | 26.8 MB | Complete combined showcase reel with section title cards |
+| `results/videos/01_lafan1_floor_recovery.mp4` | 14.0 s | 4.1 MB | `fallAndGetUp2_subject2` (Paper Fig. 4a): `SuperMimic` terminates at `8.00 s`; `DynaMimic` completes 100% |
+| `results/videos/02_lafan1_dynamic_agility.mp4` | 24.0 s | 10.2 MB | `fightAndSports1_subject4` & `jumps1_subject2`: crisp dynamic tracking (`175–596 mm` vs `432–1637 mm`) |
+| `results/videos/03_terrain_course.mp4` | 29.9 s | 12.4 MB | 3D heightfield curbs/slopes/terraces (`sprint1_tseg06` SM terminates vs DY completes; `jumps1_tseg17` 5.9× lower MPJPE; `run2_tseg15` 0.20 m climb) |
+
+![MuJoCo Rendered Side-by-Side Comparison Preview](results/video_preview_sheet.png)
+
+---
+
 ## Reproducing From Scratch
 
 ```bash
@@ -61,4 +76,8 @@ uv run --no-sync python scripts/prepare_terrain_benchmark.py
 bash scripts/launch_phase1.sh
 bash scripts/launch_phase2.sh exp_terrain_dynamimic 4
 bash scripts/gpu7_queue.sh
+
+# 4. Render 3-panel MuJoCo EGL comparison videos (GPU 4)
+source scripts/remote_env.sh
+CUDA_VISIBLE_DEVICES=4 MUJOCO_EGL_DEVICE_ID=4 uv run --no-sync python scripts/render_videos.py --out-dir results/videos
 ```
