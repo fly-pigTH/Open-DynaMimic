@@ -11,13 +11,11 @@ from __future__ import annotations
 
 import mujoco
 import numpy as np
-import torch
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.terrains import TerrainEntity, TerrainEntityCfg
 
 from dynamimic.physics.terrain import HeightMapField, TerrainGridCfg
 from dynamimic.tasks.env_cfgs import dynamimic_env_cfg, gencoord_env_cfg
-
 
 # Deterministic multi-feature terrain profile: smooth slopes + stepped curbs + plateau.
 # Every feature is axis-aligned or smoothly varying over [-12, 12] m so LAFAN1 clips
@@ -62,10 +60,11 @@ def eval_course_height_np(x: np.ndarray, y: np.ndarray) -> np.ndarray:
 
 
 def build_course_height_field(
-  grid_cfg: TerrainGridCfg = TerrainGridCfg(),
+  grid_cfg: TerrainGridCfg | None = None,
   device: str = "cpu",
 ) -> HeightMapField:
   """Build the differentiable HeightMapField matching the MuJoCo hfield 1-to-1."""
+  grid_cfg = grid_cfg or TerrainGridCfg()
   return HeightMapField.from_terrain_profile(
     eval_course_height_np,
     extent=TERRAIN_EXTENT_M,

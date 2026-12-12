@@ -163,7 +163,6 @@ class HeightMapField(nn.Module):
     G = self.grid_cfg.grid_size
     pos = root_pos.reshape(-1, 3)
     quat = root_quat.reshape(-1, 4)
-    B = pos.shape[0]
 
     cos_y, sin_y = safe_yaw_cos_sin(quat)  # (B,)
     lx = self.local_x.unsqueeze(0)  # (1, G*G)

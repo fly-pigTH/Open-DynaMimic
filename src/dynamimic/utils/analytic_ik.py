@@ -1,3 +1,7 @@
+# Copyright 2026 The SuperMimic Authors. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (see LICENSE and THIRD_PARTY_NOTICES.md).
+# Modified by Open-DynaMimic Contributors for the unofficial DynaMimic reproduction.
+
 """Analytic inverse kinematics: joint angles and rates from tracked body poses.
 
 Between a tracked parent and child sit two or three hinges. Moving each fixed

@@ -3,7 +3,8 @@
 Implements the exact same Featherstone Articulated Body Algorithm (ABA) + semi-implicit
 Euler `implicitfast` substep and candidate-link forward kinematics as `rigid_body.py`,
 but fused into two single-launch GPU kernels with strict write-once (SSA) scratch arrays
-for bit-exact Warp reverse-mode automatic differentiation (`adjoint=True`).
+for exact Warp reverse-mode automatic differentiation (`adjoint=True`; verified against
+PyTorch ABA forward/backward finite differences to `< 2e-5` in `tests/test_warp_aba.py`).
 
 Why this matters:
 - Pure PyTorch ABA executes 30 bodies x 3 passes x ~25 ops = ~2,250 tiny CUDA kernels

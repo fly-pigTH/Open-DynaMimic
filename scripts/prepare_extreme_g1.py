@@ -1,7 +1,9 @@
 """Prepare Extreme Non-Foot Contact & Cartwheel Unitree G1 benchmark dataset.
 
 Combines ungated public 50 Hz Unitree G1 extreme/acrobatic flat-ground datasets
-from HuggingFace (`hf-mirror.com`):
+from Hugging Face (official `https://huggingface.co` by default, optional mirror
+via `HF_ENDPOINT`, with pinned immutable Git revisions and SHA256 pickle verification
+from `scripts/dataset_manifest.json`):
   1. `elijahgalahad/any4hdmi-g1-amass-hard` (22 AMASS hard clips: CMU 90 cartwheels
      90_02/03/04, flips/aerials 90_05/06/07/08, handsprings 90_14/15/19, CMU 49
      gymnastics 49_06/07/08, CMU 85 breakdance 85_05, CMU 88 rolls 88_06/09, etc.)
@@ -36,9 +38,15 @@ from mjlab.asset_zoo.robots import get_g1_robot_cfg
 from mjlab.scene import Scene, SceneCfg
 from mjlab.terrains import TerrainEntityCfg
 
-from prepare_lafan1 import G1_JOINT_NAMES, MOTION_FIELDS, _quat_slerp_batch, _so3_derivative
+from dataset_security import get_hf_endpoint, get_revision, verify_pickle_sha256
+from prepare_lafan1 import (
+  G1_JOINT_NAMES,
+  MOTION_FIELDS,
+  _quat_slerp_batch,
+  _so3_derivative,
+)
 
-HF_BASE = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
+HF_BASE = get_hf_endpoint()
 
 
 def _fetch_json(url: str):
@@ -47,13 +55,16 @@ def _fetch_json(url: str):
     return json.loads(r.read().decode("utf-8"))
 
 
-def _dl(repo: str, rpath: str, dst: Path) -> Path:
+def _dl(repo: str, rpath: str, dst: Path, *, allow_unverified_pickle: bool = False) -> Path:
+  rev = get_revision(repo)
   dst.parent.mkdir(parents=True, exist_ok=True)
   if not dst.exists() or dst.stat().st_size == 0:
-    url = f"{HF_BASE}/datasets/{repo}/resolve/main/{urllib.parse.quote(rpath, safe='/')}"
+    url = f"{HF_BASE}/datasets/{repo}/resolve/{rev}/{urllib.parse.quote(rpath, safe='/')}"
     req = urllib.request.Request(url, headers={"User-Agent": "dynamimic-prep/1.0"})
     with urllib.request.urlopen(req, timeout=180) as r:
       dst.write_bytes(r.read())
+  if dst.suffix == ".pkl":
+    verify_pickle_sha256(repo, rpath, dst, allow_unlisted=allow_unverified_pickle)
   return dst
 
 
@@ -108,12 +119,17 @@ def main() -> None:
   parser.add_argument("--raw-dir", type=Path, default=ws / "data" / "extreme_g1_raw")
   parser.add_argument("--amass-dir", type=Path, default=ws / "data" / "amass_g1_raw")
   parser.add_argument("--out-dir", type=Path, default=ws / "data" / "extreme_acrobatics_g1")
+  parser.add_argument(
+    "--allow-unverified-pickle",
+    action="store_true",
+    help="Allow loading .pkl files absent from scripts/dataset_manifest.json (not recommended).",
+  )
   args = parser.parse_args()
 
   raw_dir = args.raw_dir
   raw_dir.mkdir(parents=True, exist_ok=True)
 
-  # 1. Discover & download all any4hdmi-g1-{amass-hard, extreme-motions, ground-motions}
+  # 1. Discover & download all any4hdmi-g1-{amass-hard, extreme-motions, ground-motions} at pinned revisions
   any4_repos = [
     ("any4hdmi_hard", "elijahgalahad/any4hdmi-g1-amass-hard"),
     ("any4hdmi_ext", "elijahgalahad/any4hdmi-g1-extreme-motions"),
@@ -122,7 +138,8 @@ def main() -> None:
   dl_tasks: list[tuple[str, str, Path]] = []
   any4_entries: list[tuple[str, str, Path]] = []
   for tag, repo in any4_repos:
-    info = _fetch_json(f"{HF_BASE}/api/datasets/{repo}")
+    rev = get_revision(repo)
+    info = _fetch_json(f"{HF_BASE}/api/datasets/{repo}/revision/{rev}")
     npzs = sorted(s["rfilename"] for s in info["siblings"] if s["rfilename"].endswith(".npz"))
     for f in npzs:
       dst = raw_dir / tag / f
@@ -136,7 +153,7 @@ def main() -> None:
     ("openhe_kungfu_Roundhouse_kick", "kungfu_retargeted/Roundhouse_kick.pkl"),
     ("openhe_kungfu_Side_kick", "kungfu_retargeted/Side_kick.pkl"),
   ]
-  for cname, rpath in openhe_files:
+  for _cname, rpath in openhe_files:
     dl_tasks.append(("openhe/g1-retargeted-motions", rpath, raw_dir / "openhe" / Path(rpath).name))
 
   # 3. Curated AMASS_Retargeted_for_G1 high-value non-foot / kip-up / crow-pose clips
@@ -156,9 +173,9 @@ def main() -> None:
 
   missing = [t for t in dl_tasks if not t[2].exists() or t[2].stat().st_size == 0]
   if missing:
-    print(f"[ExtremeG1] Downloading {len(missing)} clips in parallel...")
+    print(f"[ExtremeG1] Downloading {len(missing)} clips in parallel from {HF_BASE}...")
     with ThreadPoolExecutor(max_workers=12) as ex:
-      list(ex.map(lambda t: _dl(*t), missing))
+      list(ex.map(lambda t: _dl(*t, allow_unverified_pickle=args.allow_unverified_pickle), missing))
 
   # Build CPU G1 model for exact FK alignment, penetration check, and categorization
   scene = Scene(
@@ -174,7 +191,6 @@ def main() -> None:
   lk_id = mj_m.body("robot/left_knee_link").id
   rk_id = mj_m.body("robot/right_knee_link").id
   pelv_id = mj_m.body("robot/pelvis").id
-  torso_id = mj_m.body("robot/torso_link").id
   # All robot bodies (exclude world=0) for penetration audit
   robot_body_ids = [i for i in range(1, mj_m.nbody)]
 
@@ -187,9 +203,16 @@ def main() -> None:
       continue
     raw_clips.append((cname, repo, _pack_from_qpos(q[:, 0:3], q[:, 3:7], q[:, 7:36], in_fps=50.0)))
 
-  # Load openhe clips (dict {path: {'root_trans_offset', 'root_rot'(xyzw), 'dof'(29), 'fps'}})
-  for cname, rpath in openhe_files:
+  # Load openhe clips (SHA256-verified against scripts/dataset_manifest.json before joblib.load;
+  # note SHA256 confirms byte identity with our audited snapshot, not pickle sandboxing)
+  for _cname, rpath in openhe_files:
     p = raw_dir / "openhe" / Path(rpath).name
+    verify_pickle_sha256(
+      "openhe/g1-retargeted-motions",
+      rpath,
+      p,
+      allow_unlisted=args.allow_unverified_pickle,
+    )
     try:
       obj = joblib.load(p)
       entry = next(iter(obj.values())) if isinstance(obj, dict) and "dof" not in obj else obj

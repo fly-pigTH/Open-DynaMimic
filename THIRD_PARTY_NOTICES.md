@@ -20,7 +20,7 @@ This repository builds upon and modifies components from the following open-sour
 
 ## Public Motion & Scene Datasets (Downloaded Separately by Users)
 
-No third-party dataset binaries are redistributed in this repository. Our data preparation scripts download from the following public upstream repositories; users are solely responsible for complying with each dataset's respective license and terms of use (including non-commercial research restrictions where applicable):
+No third-party dataset binaries are redistributed in this repository. Our data preparation scripts download from the following public upstream repositories at pinned Git revisions (`scripts/dataset_manifest.json`); users are solely responsible for complying with each dataset's respective license and terms of use (including non-commercial research restrictions and any restrictions on redistributing derivative demonstration videos, preview imagery, or trained model weights):
 
 - **LAFAN1 Retargeted for Unitree G1**: [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset) (derived from Ubisoft La Forge LAFAN1; see upstream license terms).
 - **OmniRetarget Dataset**: [`omniretarget/OmniRetarget_Dataset`](https://huggingface.co/datasets/omniretarget/OmniRetarget_Dataset) (MIT License).

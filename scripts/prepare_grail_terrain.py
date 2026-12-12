@@ -1,7 +1,10 @@
 """Prepare NVIDIA GRAIL Real Terrain Benchmark (curb / slope / staircase) for mjlab.
 
 Downloads a deterministic, balanced representative subset from
-`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL` (`hf-mirror.com`):
+`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL` at a pinned Hugging Face
+commit revision (official `https://huggingface.co` by default; optional mirror
+via `HF_ENDPOINT`) and verifies every `.pkl` file against SHA256 checksums in
+`scripts/dataset_manifest.json` before deserialization with `joblib.load`:
   - 12 distinct curb assets (`data/curb`, up to 4 clips/asset -> ~48 clips)
   - 12 distinct slope assets (`data/slope`, up to 4 clips/asset -> ~48 clips)
   - 12 distinct staircase assets (`data/stair_p1`, filtered to fit cleanly inside a
@@ -42,10 +45,17 @@ from mjlab.scene import Scene, SceneCfg
 from mjlab.terrains import TerrainEntityCfg
 from pxr import Usd, UsdGeom
 
-from prepare_lafan1 import G1_JOINT_NAMES, MOTION_FIELDS, _quat_slerp_batch, _so3_derivative
+from dataset_security import get_hf_endpoint, get_revision, verify_pickle_sha256
+from prepare_lafan1 import (
+  G1_JOINT_NAMES,
+  MOTION_FIELDS,
+  _quat_slerp_batch,
+  _so3_derivative,
+)
 
-HF_BASE = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
+HF_BASE = get_hf_endpoint()
 REPO = "nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL"
+REPO_REV = get_revision(REPO)
 
 
 def _fetch_json(url: str):
@@ -54,14 +64,23 @@ def _fetch_json(url: str):
     return json.loads(r.read().decode("utf-8"))
 
 
-def _dl(rpath: str, dst: Path) -> Path:
+def _dl(rpath: str, dst: Path, *, allow_unverified_pickle: bool = False) -> Path:
   dst.parent.mkdir(parents=True, exist_ok=True)
   if not dst.exists() or dst.stat().st_size == 0:
-    url = f"{HF_BASE}/datasets/{REPO}/resolve/main/{urllib.parse.quote(rpath, safe='/')}"
+    url = f"{HF_BASE}/datasets/{REPO}/resolve/{REPO_REV}/{urllib.parse.quote(rpath, safe='/')}"
     req = urllib.request.Request(url, headers={"User-Agent": "dynamimic-grail/1.0"})
     with urllib.request.urlopen(req, timeout=240) as r:
       dst.write_bytes(r.read())
+  if dst.suffix == ".pkl":
+    verify_pickle_sha256(REPO, rpath, dst, allow_unlisted=allow_unverified_pickle)
   return dst
+
+
+def _safe_load_grail_pkl(raw_dir: Path, rpath: str, *, allow_unverified_pickle: bool = False):
+  """Verify SHA256 of a cached/downloaded GRAIL pickle file before calling joblib.load."""
+  local_path = raw_dir / rpath
+  verify_pickle_sha256(REPO, rpath, local_path, allow_unlisted=allow_unverified_pickle)
+  return joblib.load(local_path)
 
 
 def _usd_geometry(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -221,6 +240,11 @@ def main() -> None:
   parser.add_argument("--clips-per-asset", type=int, default=4)
   parser.add_argument("--cell-spacing", type=float, default=10.0)
   parser.add_argument("--hfield-res", type=float, default=0.08)
+  parser.add_argument(
+    "--allow-unverified-pickle",
+    action="store_true",
+    help="Allow loading .pkl files absent from scripts/dataset_manifest.json (not recommended).",
+  )
   args = parser.parse_args()
 
   raw_dir = args.raw_dir
@@ -237,9 +261,9 @@ def main() -> None:
   dl_jobs: list[tuple[str, Path]] = []
 
   for cat_label, hf_cat in cat_specs:
-    print(f"[GRAIL] Listing data/{hf_cat}/robot & object_usd...")
-    rob_tree = _fetch_json(f"{HF_BASE}/api/datasets/{REPO}/tree/main/data/{hf_cat}/robot")
-    usd_tree = _fetch_json(f"{HF_BASE}/api/datasets/{REPO}/tree/main/data/{hf_cat}/object_usd")
+    print(f"[GRAIL] Listing data/{hf_cat}/robot & object_usd at rev {REPO_REV[:12]}...")
+    rob_tree = _fetch_json(f"{HF_BASE}/api/datasets/{REPO}/tree/{REPO_REV}/data/{hf_cat}/robot")
+    usd_tree = _fetch_json(f"{HF_BASE}/api/datasets/{REPO}/tree/{REPO_REV}/data/{hf_cat}/object_usd")
     usd_stems = {Path(t["path"]).stem: t["path"] for t in usd_tree if t["type"] == "file" and t["path"].endswith(".usd")}
 
     # Group robot files by asset_id (middle token between '__')
@@ -278,9 +302,9 @@ def main() -> None:
 
   missing = [j for j in dl_jobs if not j[1].exists() or j[1].stat().st_size == 0]
   if missing:
-    print(f"[GRAIL] Downloading {len(missing)} GRAIL files (16 threads via {HF_BASE})...")
+    print(f"[GRAIL] Downloading {len(missing)} GRAIL files (16 threads via {HF_BASE} @ {REPO_REV[:12]})...")
     with ThreadPoolExecutor(max_workers=16) as ex:
-      list(ex.map(lambda j: _dl(j[0], j[1]), missing))
+      list(ex.map(lambda j: _dl(j[0], j[1], allow_unverified_pickle=args.allow_unverified_pickle), missing))
 
   # Layout 36 terrain assets on a clean 6 x 6 grid
   n_assets = len(selected_groups)
@@ -320,7 +344,13 @@ def main() -> None:
 
     # Use the first clip's object pose as canonical terrain pose for this cell
     # (verify all clips in the group share the same static terrain pose, or filter to matching ones!)
-    obj0 = list(joblib.load(raw_dir / f"data/{hf_cat}/objects/{grp['stems'][0]}.pkl").values())[0]
+    obj0 = list(
+      _safe_load_grail_pkl(
+        raw_dir,
+        f"data/{hf_cat}/objects/{grp['stems'][0]}.pkl",
+        allow_unverified_pickle=args.allow_unverified_pickle,
+      ).values()
+    )[0]
     q_obj0 = np.asarray(obj0["root_quat"][0, 0], dtype=np.float64)
     p_obj0 = np.asarray(obj0["root_pos"][0, 0], dtype=np.float64)
     sc0 = np.asarray(obj0["scale"]).reshape(-1)
@@ -363,8 +393,20 @@ def main() -> None:
     )
 
     for st in grp["stems"]:
-      rob = list(joblib.load(raw_dir / f"data/{hf_cat}/robot/{st}.pkl").values())[0]
-      obj = list(joblib.load(raw_dir / f"data/{hf_cat}/objects/{st}.pkl").values())[0]
+      rob = list(
+        _safe_load_grail_pkl(
+          raw_dir,
+          f"data/{hf_cat}/robot/{st}.pkl",
+          allow_unverified_pickle=args.allow_unverified_pickle,
+        ).values()
+      )[0]
+      obj = list(
+        _safe_load_grail_pkl(
+          raw_dir,
+          f"data/{hf_cat}/objects/{st}.pkl",
+          allow_unverified_pickle=args.allow_unverified_pickle,
+        ).values()
+      )[0]
       # Verify this clip uses the same terrain pose (within 2 cm)
       p_o = np.asarray(obj["root_pos"][0, 0], dtype=np.float64)
       q_o = np.asarray(obj["root_quat"][0, 0], dtype=np.float64)

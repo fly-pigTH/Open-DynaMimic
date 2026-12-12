@@ -4,22 +4,33 @@ build-backend = "uv_build"
 
 [project]
 name = "dynamimic"
-version = "0.1.0"
+version = "0.2.0"
 description = "Unofficial independent reproduction of DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking (arXiv:2611.32944) on mjlab."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "mjlab[cu130]",
     "matplotlib>=3.9",
-    "ruff>=0.14.10",
+    "pillow>=10.0",
     "viser>=1.0.24",
+]
+
+[project.optional-dependencies]
+# Required by scripts/prepare_extreme_g1.py and scripts/prepare_grail_terrain.py
+datasets = [
+    "joblib>=1.4",
+    "usd-core>=25.0",
 ]
 
 [tool.uv]
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 
 [tool.uv.sources]
-mjlab = { path = "../mjlab_research", editable = true }
+# Default: pin mjlab to the exact tested Git revision for standalone reproducibility.
+# For local editable development against a sibling clone, replace with:
+#   mjlab = { path = "../mjlab_research", editable = true }
+mjlab = { git = "https://github.com/HybridRobotics/mjlab_research.git", rev = "379c55e" }
 
 [tool.ruff]
 src = ["src", "tests", "scripts"]
@@ -35,4 +46,5 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "ruff>=0.14.10",
 ]

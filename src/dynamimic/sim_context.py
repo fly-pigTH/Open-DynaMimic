@@ -1,3 +1,7 @@
+# Copyright 2026 The SuperMimic Authors. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (see LICENSE and THIRD_PARTY_NOTICES.md).
+# Modified by Open-DynaMimic Contributors for the unofficial DynaMimic reproduction.
+
 """Per-env sim-context conditioning for the world model."""
 
 from __future__ import annotations

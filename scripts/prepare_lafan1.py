@@ -22,6 +22,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from dataset_security import get_hf_endpoint, get_revision
+
+LAFAN_REPO = "lvhaidong/LAFAN1_Retargeting_Dataset"
+
 G1_JOINT_NAMES = [
   "left_hip_pitch_joint",
   "left_hip_roll_joint",
@@ -160,7 +164,8 @@ def convert_csv_to_clip(
 
 def download_lafan1_csvs(raw_dir: Path, hf_endpoint: str, max_workers: int = 8) -> list[Path]:
   raw_dir.mkdir(parents=True, exist_ok=True)
-  api_url = f"{hf_endpoint.rstrip('/')}/api/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/tree/main/g1"
+  rev = get_revision(LAFAN_REPO)
+  api_url = f"{hf_endpoint.rstrip('/')}/api/datasets/{LAFAN_REPO}/tree/{rev}/g1"
   req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
   with urllib.request.urlopen(req, timeout=30) as r:
     entries = json.loads(r.read().decode())
@@ -175,7 +180,7 @@ def download_lafan1_csvs(raw_dir: Path, hf_endpoint: str, max_workers: int = 8) 
     dst = raw_dir / fname
     if dst.exists() and dst.stat().st_size == entry["size"]:
       return dst
-    url = f"{hf_endpoint.rstrip('/')}/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/{rel_path}"
+    url = f"{hf_endpoint.rstrip('/')}/datasets/{LAFAN_REPO}/resolve/{rev}/{rel_path}"
     req_f = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     tmp = dst.with_suffix(".tmp")
     with urllib.request.urlopen(req_f, timeout=60) as resp, open(tmp, "wb") as fh:
@@ -334,7 +339,7 @@ def main() -> None:
   parser.add_argument(
     "--hf-endpoint",
     type=str,
-    default=os.environ.get("HF_ENDPOINT", "https://hf-mirror.com"),
+    default=get_hf_endpoint(),
   )
   parser.add_argument("--input-fps", type=float, default=30.0)
   parser.add_argument("--output-fps", type=float, default=50.0)

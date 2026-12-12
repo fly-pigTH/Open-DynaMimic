@@ -111,10 +111,11 @@ def load_parkour_scene_data(data_dir: Path | None = None) -> tuple[dict, np.ndar
 
 
 def build_parkour_height_field(
-  grid_cfg: TerrainGridCfg = TerrainGridCfg(),
+  grid_cfg: TerrainGridCfg | None = None,
   device: str = "cpu",
   data_dir: Path | None = None,
 ) -> HeightMapField:
+  grid_cfg = grid_cfg or TerrainGridCfg()
   spec, H = load_parkour_scene_data(data_dir)
   ext = float(spec["extent_m"])
   return HeightMapField(
@@ -262,10 +263,11 @@ def load_grail_terrain_data(data_dir: Path | None = None) -> tuple[dict, np.ndar
 
 
 def build_grail_height_field(
-  grid_cfg: TerrainGridCfg = TerrainGridCfg(),
+  grid_cfg: TerrainGridCfg | None = None,
   device: str = "cpu",
   data_dir: Path | None = None,
 ) -> HeightMapField:
+  grid_cfg = grid_cfg or TerrainGridCfg()
   spec, H = load_grail_terrain_data(data_dir)
   ext = float(spec["extent_m"])
   return HeightMapField(

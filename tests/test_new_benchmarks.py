@@ -23,7 +23,6 @@ import os
 from pathlib import Path
 
 import mjlab.tasks  # noqa: F401
-import mujoco
 import numpy as np
 import pytest
 import torch

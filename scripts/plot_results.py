@@ -12,11 +12,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-
 PALETTE = {
   "SuperMimic": "#1f77b4",
   "DynaMimic": "#d62728",
   "DynaMimic w/o contact": "#ff7f0e",
+  "DynaMimic w/o contact supervision": "#ff7f0e",
   "SuperMimic w/ links": "#2ca02c",
   "DynaMimic w/o FD": "#9467bd",
   "SuperMimic (blind)": "#7f7f7f",

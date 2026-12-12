@@ -1,3 +1,7 @@
+# Copyright 2026 The SuperMimic Authors. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (see LICENSE and THIRD_PARTY_NOTICES.md).
+# Modified by Open-DynaMimic Contributors for the unofficial DynaMimic reproduction.
+
 """Register SuperMimic and DynaMimic tasks in mjlab."""
 
 from mjlab.tasks.registry import load_rl_cfg, register_mjlab_task

@@ -41,12 +41,12 @@ Core idea: Replace SuperMimic's implicit neural next-state predictor with a **hy
 - Link-specific moment arm bounds $(\ell_{b,x}, \ell_{b,y}, \ell_{b,z})$: Derived directly from each link's collision geom bounding boxes in `g1.xml` (with safety margin so simulator moments always lie inside the representable range!).
 - Link-specific friction coefficient $\mu_b$: Foot links (`left/right_ankle_roll_link`) use the per-env randomized foot friction $\mu \in [0.3, 1.2]$ from $\xi$; non-foot links use the floor/geom friction from the MuJoCo model (typically $1.0$).
 
-## 3. Experimental Matrix (4 GPUs on `gpu-node`)
+## 3. Experimental Matrix (4× NVIDIA RTX PRO 5000 72GB)
 1. **LAFAN1 (40 full G1 sequences, 2.45 h) — Core Comparison & Ablations (Tables 1, 2, 5):**
-   - GPU 4: `SuperMimic` (baseline GenCoord neural world model)
-   - GPU 5: `DynaMimic` (full physics-informed world model)
-   - GPU 6: `DynaMimic w/o contact loss` (ablation: $\mathcal{L}_{\text{wrench}}$ disabled)
-   - GPU 7: `SuperMimic w/ link inputs` (ablation: isolates physics dynamics from link-kinematic features)
+   - Worker 0: `SuperMimic` (baseline GenCoord neural world model)
+   - Worker 1: `DynaMimic` (full physics-informed world model)
+   - Worker 2: `DynaMimic w/o contact supervision` (ablation: $\mathcal{L}_{\text{wrench}}$ disabled, `wrench_loss_weight=0.0`)
+   - Worker 3: `SuperMimic w/ link inputs` (ablation: isolates physics dynamics from link-kinematic features)
 2. **Terrain-Conditioned Tracking — Height-Map Extension (Tables 3, 4):**
    - Synthetic / GRAIL-style terrain benchmark (box step/platform/slope/curb heightfield with paired G1 motions):
    - Compare `SuperMimic` vs `SuperMimic w/ Terrain` vs `DynaMimic w/ Terrain`!

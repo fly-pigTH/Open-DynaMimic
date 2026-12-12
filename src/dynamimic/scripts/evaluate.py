@@ -58,7 +58,6 @@ def _eval_segments_batched(
   """Roll out arbitrary `(start, end)` clip segments in parallel batches on GPU."""
   base_env: ManagerBasedRlEnv = env.unwrapped
   motion_cmd = base_env.command_manager.get_term("motion")
-  robot = base_env.scene["robot"]
   rep = wm.representation
   dynamics = wm.dynamics
   sim_ctx_all = wm.sim_context.read(base_env)
@@ -109,13 +108,13 @@ def _eval_segments_batched(
     hist_len = cfg.history_length
     proprio = cfg.actor_obs == "proprio"
 
-    def _get_sensor(cur_obs):
+    def _get_sensor(cur_obs, use_proprio: bool = proprio):
       rs = rep.represent(cur_obs["full_state"])
       return rep.compute_actor_sensor(
         rs,
         sim_ctx_all,
         aux_state=rep.extract_aux_state(cur_obs["full_state"]),
-        sim_actor_obs=cur_obs["actor"] if proprio else None,
+        sim_actor_obs=cur_obs["actor"] if use_proprio else None,
         noisy=False,
       )
 
@@ -134,6 +133,7 @@ def _eval_segments_batched(
 
     prev_sim_vel: torch.Tensor | None = None
     prev_ref_vel: torch.Tensor | None = None
+    prev_surviving: torch.Tensor | None = None
 
     # Record trajectory states & actions for 7-step open-loop WM MSE evaluation
     traj_states: list[torch.Tensor] = [obs["full_state"][:n_active].clone()]
@@ -198,11 +198,15 @@ def _eval_segments_batched(
         rel_mpjpe_sum += torch.where(surviving, rel_pos_err_mm.double(), 0.0)
         vel_sum += torch.where(surviving, vel_err_mm.double(), 0.0)
 
-        if prev_sim_vel is not None and prev_ref_vel is not None:
+        if (
+          prev_sim_vel is not None
+          and prev_ref_vel is not None
+          and prev_surviving is not None
+        ):
           sim_acc = dt * (sim_vel - prev_sim_vel)
           ref_acc = dt * (ref_vel - prev_ref_vel)
           acc_err_mm = 1000.0 * torch.linalg.norm(sim_acc - ref_acc, dim=-1).mean(dim=-1)
-          acc_mask = surviving & prev_surviving  # noqa: F821
+          acc_mask = surviving & prev_surviving
           acc_sum += torch.where(acc_mask, acc_err_mm.double(), 0.0)
           acc_steps += acc_mask.long()
 

@@ -36,7 +36,6 @@ from dynamimic.runners.supermimic_runner import build_actor, build_world_model
 from dynamimic.tasks.task_spec import build_actor_obs_td
 from dynamimic.tasks.terrain_env_cfgs import (
   TERRAIN_EXTENT_M,
-  TERRAIN_RES_M,
   eval_course_height_np,
 )
 

@@ -1,6 +1,6 @@
 # Source to configure workspace, cache, and headless MuJoCo EGL paths cleanly.
 # Override DYNAMIMIC_HOME (e.g., to a fast data disk) before sourcing if desired:
-#   export DYNAMIMIC_HOME="/path/to/fast-disk/workspace/$USER"
+#   export DYNAMIMIC_HOME="/path/to/fast-disk/$USER"
 #   source scripts/remote_env.sh
 export DYNAMIMIC_HOME="${DYNAMIMIC_HOME:-$HOME}"
 export DYNAMIMIC_WS="${DYNAMIMIC_WS:-$DYNAMIMIC_HOME/dynamimic_ws}"

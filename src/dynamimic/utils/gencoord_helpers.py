@@ -1,3 +1,7 @@
+# Copyright 2026 The SuperMimic Authors. All rights reserved.
+# Licensed under the Apache License, Version 2.0 (see LICENSE and THIRD_PARTY_NOTICES.md).
+# Modified by Open-DynaMimic Contributors for the unofficial DynaMimic reproduction.
+
 """Generalized-coordinate (gencoord) representation helper functions.
 
 Full state: [root_pos(3), root_quat(4), qj(N), root_lin_vel(3), root_ang_vel(3), vj(N)]

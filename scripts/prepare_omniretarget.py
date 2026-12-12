@@ -29,16 +29,23 @@ from pathlib import Path
 
 import numpy as np
 
-from prepare_lafan1 import G1_JOINT_NAMES, MOTION_FIELDS, _quat_slerp_batch, _so3_derivative
+from dataset_security import get_hf_endpoint, get_revision
+from prepare_lafan1 import (
+  G1_JOINT_NAMES,
+  MOTION_FIELDS,
+  _quat_slerp_batch,
+  _so3_derivative,
+)
 
-HF_BASE = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
+HF_BASE = get_hf_endpoint()
 REPO = "omniretarget/OmniRetarget_Dataset"
+REPO_REV = get_revision(REPO)
 
 
 def _dl(rpath: str, dst: Path) -> Path:
   dst.parent.mkdir(parents=True, exist_ok=True)
   if not dst.exists() or dst.stat().st_size == 0:
-    url = f"{HF_BASE}/datasets/{REPO}/resolve/main/{urllib.parse.quote(rpath, safe='/')}"
+    url = f"{HF_BASE}/datasets/{REPO}/resolve/{REPO_REV}/{urllib.parse.quote(rpath, safe='/')}"
     req = urllib.request.Request(url, headers={"User-Agent": "dynamimic-prep/1.0"})
     with urllib.request.urlopen(req, timeout=300) as r:
       dst.write_bytes(r.read())
@@ -54,7 +61,8 @@ def _ensure_raw_downloaded(raw_dir: Path) -> None:
   info = json.loads(
     urllib.request.urlopen(
       urllib.request.Request(
-        f"{HF_BASE}/api/datasets/{REPO}", headers={"User-Agent": "dynamimic-prep/1.0"}
+        f"{HF_BASE}/api/datasets/{REPO}/revision/{REPO_REV}",
+        headers={"User-Agent": "dynamimic-prep/1.0"},
       ),
       timeout=30,
     ).read()
