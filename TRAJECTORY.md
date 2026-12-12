@@ -22,25 +22,25 @@ Every major milestone corresponds to a verified commit in git history.
 
 ---
 
-## Stage 1 — Environment & Datasets (`15922da`, `bb2e8a0`, `fc662da`)
+## Stage 1 — Environment & Datasets
 - Built isolated Python 3.12.3 `.venv` (`$DYNAMIMIC_REPO/.venv`) with `torch==2.14.1+cu130`, `mujoco-core==4.0.1`, `mujoco-warp==4.0.1`, `warp-lang==1.19.0`, `mjlab==1.6.0` (`HybridRobotics/mjlab_research@379c55e`), keeping official PyTorch `cu130` and NVIDIA indexes.
 - **LAFAN1 G1 Benchmark** (`~/dynamimic_ws/data/lafan1_g1/packed`): 40 full Unitree G1 sequences (`441,140` frames, `2.451 h`, 50 Hz) + `benchmark_meta.json` partitioning into **902** 10-second segments across the 4 contact × intensity groups (`no_nf_low=283`, `no_nf_high=120`, `nf_low=168`, `nf_high=331`) matching DynaMimic Table 2 & Table 5.
 - **Terrain Course G1 Benchmark** (`~/dynamimic_ws/data/terrain_course_g1`): **672** 10-second upright locomotion/jump/dance clips (`1.846 h`, mean terrain elevation span `0.0945 m`) projected onto a multi-feature MuJoCo hfield (undulating slopes + stepped curbs + raised terraces) with 0.35 m support-footprint clearance so no link penetrates stepped edges on reset.
 
 ---
 
-## Stage 2 — Physics Engine, Contact Sensor & DynaMimic World Model (`f4601dd`, `a0b177a`, `7fd51c2`, `54d6fc8`, `da6cae1`, `1c81413`)
+## Stage 2 — Physics Engine, Contact Sensor & DynaMimic World Model
 - **Differentiable Rigid-Body Forward Dynamics (`rigid_body.py`)**: Exact floating-base Featherstone ABA + unrolled 6×6 Cholesky + CoM DR (`torso_link body_ipos`) + exact MuJoCo `<position>` PD actuation + passive damping + `implicitfast` effective armature solve (`dof_armature + dt * B_j`).
-  - Fixed rotating-frame term $\omega_b \times v_b$ in world-frame root linear acceleration (`54d6fc8`).
+  - Fixed rotating-frame term $\omega_b \times v_b$ in world-frame root linear acceleration.
   - Verified vs C MuJoCo 4.0 `mj_step` (4×5 ms): `pos_err = 7.44e-09 m`, `quat_dot = 1.0000000`, `qj_err = 1.41e-08 rad`, `vj_err = 6.92e-07 rad/s`; torso CoM DR `qacc` relative error `~2e-7`.
 - **4-Substep Contact Wrench Sensor (`contact_wrench.py`)**: Records `(B, 4, 18, 6)` world forces & link-origin moments across all 18 Unitree G1 collision-bearing bodies (`G1_CANDIDATE_SUPPORT_BODIES`).
-  - Fixed MuJoCo 4.0 `ContactMatch(mode="geom", pattern="terrain")` (`54d6fc8`).
+  - Fixed MuJoCo 4.0 `ContactMatch(mode="geom", pattern="terrain")`.
   - Live GPU verification (`test_contact_wrench.py`): standing `Fz = 322.35 N` vs `mg = 327.08 N`; 4×5 ms GT-wrench replay error `root_pos = 0.00000 m, qj = 0.00007 rad`; DynaMimic 2×10 ms mean-wrench replay error `root_pos = 0.00010 m (0.1 mm), qj = 0.00285 rad`.
 - **DynaMimic World Model & Terrain Extension (`dynamimic_model.py`, `terrain.py`, `wm_learner.py`)**: Heading-frame Eq. (3) wrench constraints rotated via `safe_yaw_quat`, 2×10 ms ABA integration, Eq. (6)–(7) normalized wrench + residual losses, 21×21 @ 0.1 m differentiable `HeightMapField` + separate 64-dim CNN encoders for WM/actor/critic, and ablation switches (`supermimic`, `supermimic_links`, `dynamimic`, `dynamimic_no_fd`, `wrench_loss_weight=0.0`).
 
 ---
 
-## Stage 3 — Fused NVIDIA Warp ABA Kernels & System Verification (`1fd8616`, `eeef421`)
+## Stage 3 — Fused NVIDIA Warp ABA Kernels & System Verification
 - **Bottleneck discovered during smoke benchmarking**: Pure-PyTorch Python-loop ABA launched ~2,250 tiny CUDA kernels per substep and held ~26 GB of autograd activations over 32-step BPTT (48 GB VRAM, >5 min for 50 steps; `torch.compile` hung compiling the unrolled 30-body loop).
 - **Fused Warp Solution (`warp_aba.py`)**: Wrote two single-launch NVIDIA Warp GPU kernels (`_candidate_kinematics_kernel`, `_aba_integrate_substep_kernel`) using **strict write-once (SSA) child-pull Pass 2** and pure-scalar 6×6 Cholesky for exact Warp reverse-mode AD (`adjoint=True`, `enable_backward=True`), wrapped in CUDA-graph-safe `torch.autograd.Function` (`requires_grad=False` on `wp.from_torch` views).
   - Verified exact forward (`< 2e-5`) and backward gradient parity on ALL 10 inputs (`root_pos`, `root_quat`, `v_b`, `w_b`, `qj`, `vj`, `q_target`, `wrenches`, `tau_res`, `torso_com`) against PyTorch ABA (`tests/test_warp_aba.py`).
@@ -73,25 +73,25 @@ Every major milestone corresponds to a verified commit in git history.
 
 ---
 
-## Stage 5 — Training Trajectory, Stability Engineering & Final Results (`eabbded`, `8853424`, `b5e3021`, `b0c1ed1`, `28a7368`)
+## Stage 5 — Training Trajectory, Stability Engineering & Final Results
 
 ### Key Engineering Lessons Discovered During Full-Scale Training
-1. **64-Substep BPTT Backward Gradient Overflow in Rigid-Body ABA (`eabbded`, `8853424`)**:
+1. **64-Substep BPTT Backward Gradient Overflow in Rigid-Body ABA**:
    - In initial full training, `exp_lafan_dynamimic` (step 1,750→2,000) and `exp_lafan_dyn_nowrench` (step 18,000→18,250) hit sudden `NaN` spikes despite healthy pre-spike metrics (`grad_norm ≈ 1.4`).
    - Root cause verified via a dedicated 64-substep stress test (`test_warp_aba_extreme_rollout_and_nan_guard`): on terminated/OOD imagined trajectories inside 32-step BPTT (`survival ≈ 0`), ABA's quadratic Coriolis term $O(v^2)$ amplifies backward velocity Jacobians geometrically across 64 substeps until float32 overflows (`FLT_MAX`), and `clip_grad_norm_` propagates `0 * Inf = NaN` into Muon/Adam weights.
    - Triple defense-in-depth fix (remains inactive on nominal physical trajectories below the speed bounds; verified by 220/220 tests):
      1. Wide physical velocity safety envelope inside Warp ABA (`|nv_w| <= 50 m/s`, `|nw_b| <= 100 rad/s`, `|nvj| <= 100 rad/s`);
      2. Substep-boundary gradient sanitization/clamp (`[-1e4, 1e4]`) in `_WarpABAIntegrateSubstepFn.backward`;
      3. Branchless CUDA-graph-safe `isfinite(grad_norm)` multiplier in `_optimize_step` + smooth Taylor form of $\tanh(\rho)/\rho$ near $\rho = 0$ in Eq. (3).
-   - After commit `8853424`, **all 8 production runs completed 100% cleanly with zero NaNs**.
-2. **Terrain Heightfield Contact Capacity (`b5e3021`)**: Raised `nconmax >= 64, njmax >= 320` in `_patch_terrain_scene` so `SuperMimic-Terrain-G1` matches `DynaMimic-Terrain-G1` hfield contact counts cleanly.
-3. **Evaluation Cache & Terminal Window Alignment (`b0c1ed1`, `28a7368`)**:
+   - After landing these three stability guards, **all 8 production runs completed 100% cleanly with zero NaNs**.
+2. **Terrain Heightfield Contact Capacity**: Raised `nconmax >= 64, njmax >= 320` in `_patch_terrain_scene` so `SuperMimic-Terrain-G1` matches `DynaMimic-Terrain-G1` hfield contact counts cleanly.
+3. **Evaluation Cache & Terminal Window Alignment**:
    - Synced non-persistent `_ctx_mean` / `_ctx_scale` on `PhysicsInformedDynamics` inside `WorldModel.load_bundle()` so deterministic play evaluation denormalizes `torso_link` CoM (`[0.002, 0.0003, 0.185]`) and `foot_friction` (`1.0`) with training stats instead of degenerate zero-DR eval stats.
    - Recorded post-step `surviving` mask in `evaluate.py` so auto-reset terminal transitions are strictly excluded from 7-step open-loop WM MSE windows.
 
 ---
 
-### Final Quantitative Results (All 8 Models Evaluated Under Uniform Evaluator `28a7368`)
+### Final Quantitative Results (All 8 Models Evaluated Under Uniform Evaluator)
 
 #### 1. LAFAN1 Full Sequences (40 Clips, 2.45 h — 30,000 Steps, `seed=42`, Training-Library Tracking Evaluation)
 | Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
@@ -150,7 +150,7 @@ All plots and summary tables are saved in `results/` (`fig3_lafan1_milestones.pn
 
 ---
 
-## Stage 7 — Phase 3 Extended Public G1 Benchmarks: Box Vault, Cartwheel & NVIDIA GRAIL (`203b288`, `4ee5a2c`, `7c0a359`, `f719782`)
+## Stage 7 — Phase 3 Extended Public G1 Benchmarks: Box Vault, Cartwheel & NVIDIA GRAIL
 
 ### 1. Public Datasets Integrated (Pinned Hugging Face Revisions, Zero Auth Needed)
 *(Note: `bones-studio/seed` was verified `gated=auto` without an `HF_TOKEN` and bypassed in favor of ungated public G1 datasets.)*
@@ -164,11 +164,11 @@ All plots and summary tables are saved in `results/` (`fig3_lafan1_milestones.pn
    - Verified GRAIL coordinate conventions: `objects/*.pkl` `root_quat` is `wxyz`, `robot/*.pkl` `root_rot` is `xyzw` (converted to `wxyz`), `dof (T, 29)` is exact MuJoCo depth-first joint order (`0` joint-limit violations).
 
 ### 2. Physics Alignment, Wrench Sensor Engineering & GRAIL Overflow Diagnosis
-- **Multi-Box `LinkWrenchSensor` (`203b288`)**: Extended `make_candidate_wrench_sensor_cfg` with `secondary_mode="body"`. Mounting the floor slab and all 270 3D obstacle boxes under a single static welded child body `terrain_env` (`nq=36, nv=35` unchanged) enables GPU `LinkWrenchSensor` to capture 100% of floor + hand-on-box + knee/foot-on-box contact wrenches while strictly excluding robot self-collisions (`161,320 env-fps` at `B=4096`).
+- **Multi-Box `LinkWrenchSensor`**: Extended `make_candidate_wrench_sensor_cfg` with `secondary_mode="body"`. Mounting the floor slab and all 270 3D obstacle boxes under a single static welded child body `terrain_env` (`nq=36, nv=35` unchanged) enables GPU `LinkWrenchSensor` to capture 100% of floor + hand-on-box + knee/foot-on-box contact wrenches while strictly excluding robot self-collisions (`161,320 env-fps` at `B=4096`).
 - **Pre-Training Verification Suite (`tests/test_new_benchmarks.py`)**: **225 / 225** tests passing (`< 1 mm` Parkour box/HeightMapField parity, `0.000 mm` GRAIL hfield/HeightMapField parity, verified non-zero hand-on-box & foot-on-terrain wrenches, zero initial penetration).
-- **GRAIL Heightfield Solver Stability Fix (`4ee5a2c`, `7c0a359`)**:
+- **GRAIL Heightfield Solver Stability Fix**:
   - Initial GRAIL training on `0.04 m` (`1601×1601`) hfield with default `iterations=10, ls_iterations=20` exhibited explosive velocities (`max_v = 45.9 m/s`, `min_r = -8322`) on steep `1.48 m` vertical stair risers (`241` solver iteration overflows and `57` linesearch overflows in 80 random steps at `B=512`), because a `0.20 m` foot spanned 25+ tiny heightfield triangles simultaneously.
-  - Zeroing horizontal XY reset jitter on steep risers (`4ee5a2c`), adjusting GRAIL hfield resolution to `0.08 m` (`801×801`, still ~3.5 cells/stair tread and `0.000 mm` matched to `HeightMapField`), and raising solver iterations to `iterations=20, ls_iterations=30, nconmax=192, njmax=800` (`7c0a359`) eliminated **100% of overflows (`0/0/0`)** and achieved **`83,814 env-fps`** at `B=4096` with `bad_v=0, bad_r=0, nans=0`.
+  - Zeroing horizontal XY reset jitter on steep risers, adjusting GRAIL hfield resolution to `0.08 m` (`801×801`, still ~3.5 cells/stair tread and `0.000 mm` matched to `HeightMapField`), and raising solver iterations to `iterations=20, ls_iterations=30, nconmax=192, njmax=800` eliminated **100% of overflows (`0/0/0`)** and achieved **`83,814 env-fps`** at `B=4096` with `bad_v=0, bad_r=0, nans=0`.
 
 ### 3. Phase 3 Quantitative Highlights (8 Models, Single Seed `seed=42`, Training-Library Tracking; Full Tables in `results/SUMMARY_TABLES.md`)
 - **Extreme Acrobatics & Cartwheel (79 clips, 20k steps)**: `DynaMimic` improves every metric and category over `SuperMimic` — `Ret = 0.8897` vs `0.8300`, `Comp = 100.0%` vs `98.7%`, `World MPJPE = 129.7 mm` vs `258.9 mm` (-49.9%), `Rel-MPJPE = 36.0 mm` vs `47.9 mm`, and `7-Step WM MSE = 0.00656` vs `0.03428` (5.2× lower); on the 17 full cartwheels specifically, `Ret = 0.7875` vs `0.6437` (+22.3%), `MPJPE = 225.9 mm` vs `428.6 mm` (-47.3%), and 5.9× lower WM MSE.
