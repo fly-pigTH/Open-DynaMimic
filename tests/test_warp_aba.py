@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 
 import pytest
@@ -195,7 +196,9 @@ def test_warp_aba_cuda_graph_and_speed():
   print(f"\n[BENCH] Warp ABA fwd+bwd at B={B} inside CUDA Graph: {ms_per_step:.3f} ms/substep")
   assert torch.isfinite(loss_buf)
   assert all(torch.isfinite(x.grad).all() for x in inputs)
-  assert ms_per_step < 5.0
+  # Guard against catastrophic kernel regressions while tolerating shared or slower GPUs
+  max_ms = float(os.environ.get("WARP_ABA_MAX_MS", "25.0"))
+  assert ms_per_step < max_ms
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required for Warp GPU kernels")

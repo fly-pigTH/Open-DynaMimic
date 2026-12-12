@@ -117,7 +117,7 @@ uv run --no-sync python scripts/prepare_grail_terrain.py \
 - **Full GPU verification suite (Linux CUDA + prepared datasets)**:
   ```bash
   CUDA_VISIBLE_DEVICES=0 uv run --no-sync pytest tests/ -q
-  # Reference Linux CUDA verification (all datasets prepared): 225 GPU/physics tests passed (+ 10 CPU checks)
+  # Verified on clean Linux CUDA (.venv via `uv sync --frozen --python 3.12 --extra datasets`, all datasets prepared): 235 passed (0 skipped)
   ```
 
 ### 1.5 Step 4 — Train Models (Single-GPU or 4-GPU Batch Scripts)
