@@ -322,11 +322,11 @@ If you use the DynaMimic method, the SuperMimic framework, or any upstream datas
 - **DynaMimic (Original Paper)**: [Chaoyue Xing (`@xccyue`)](https://github.com/xccyue), Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, [arXiv:2611.32944](https://arxiv.org/abs/2611.32944).
 - **SuperMimic (Foundation Framework & Baseline)**: Qiayuan Liao, Yiyang Shao, Junfeng Long, Kevin Zakka, Roberto Horowitz, Pieter Abbeel, Koushil Sreenath. *SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model*, [arXiv:2610.28480](https://arxiv.org/abs/2610.28480), [`HybridRobotics/supermimic`](https://github.com/HybridRobotics/supermimic) (Apache 2.0).
 - **mjlab**: [`HybridRobotics/mjlab_research`](https://github.com/HybridRobotics/mjlab_research) (Apache 2.0).
-- **Public Unitree G1 Motion & Scene Datasets** *(downloaded separately by users; before redistributing derivative videos, preview images, or trained weights, please verify compliance with each upstream dataset's license, including AMASS's non-commercial academic research terms)*:
-  - [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
-  - [`omniretarget/OmniRetarget_Dataset`](https://huggingface.co/datasets/omniretarget/OmniRetarget_Dataset) (MIT)
-  - [`ember-lab-berkeley/AMASS_Retargeted_for_G1`](https://huggingface.co/datasets/ember-lab-berkeley/AMASS_Retargeted_for_G1), [`elijahgalahad/any4hdmi-g1-amass-hard`](https://huggingface.co/datasets/elijahgalahad/any4hdmi-g1-amass-hard), & [`openhe/g1-retargeted-motions`](https://huggingface.co/datasets/openhe/g1-retargeted-motions)
-  - [`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL`](https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL)
+- **Public Unitree G1 Motion & Scene Datasets** *(downloaded separately by users; code is Apache-2.0, while rendered comparison videos & preview figures are strictly for non-commercial academic research demonstration—see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full per-dataset license matrix)*:
+  - [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset) *(upstream Ubisoft LAFAN1: CC BY-NC-ND 4.0)*
+  - [`omniretarget/OmniRetarget_Dataset`](https://huggingface.co/datasets/omniretarget/OmniRetarget_Dataset) *(MIT; `robot-terrain/` in-house MoCap)*
+  - [`ember-lab-berkeley/AMASS_Retargeted_for_G1`](https://huggingface.co/datasets/ember-lab-berkeley/AMASS_Retargeted_for_G1), [`elijahgalahad/any4hdmi-g1-amass-hard`](https://huggingface.co/datasets/elijahgalahad/any4hdmi-g1-amass-hard), & [`openhe/g1-retargeted-motions`](https://huggingface.co/datasets/openhe/g1-retargeted-motions) *(upstream AMASS Non-Commercial Scientific Research License; CMU MoCap `mocap.cs.cmu.edu` & ACCAD)*
+  - [`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL`](https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL) *(CC BY-NC 4.0; attribution to NVIDIA & GRAIL required)*
 
 ### BibTeX
 
