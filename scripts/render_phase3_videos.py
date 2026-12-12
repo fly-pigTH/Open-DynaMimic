@@ -257,7 +257,7 @@ def main() -> None:
             flat_r, flat_m, flat_d, sm_tr[i], dy_tr[i],
             banner_title=f"Extreme Acrobatics & Cartwheel — {cname}",
             mid_label="SuperMimic (Baseline)",
-            right_label="DynaMimic (Ours)",
+            right_label="DynaMimic (Repro)",
             writers=writers,
             cam_distance=3.05,
             cam_elevation=-16.0,

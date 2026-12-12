@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "dynamimic"
 version = "0.1.0"
-description = "Reproduction of DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking (arXiv:2611.32944) on mjlab."
+description = "Unofficial independent reproduction of DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking (arXiv:2611.32944) on mjlab."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [

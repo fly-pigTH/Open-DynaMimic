@@ -5,7 +5,7 @@
 >
 > **This is an unofficial, independent reproduction** of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)), implemented from scratch based on the publicly available paper. This repository is **not affiliated with, endorsed by, or officially connected to** the original authors or their institutions. All original ideas, formulations, and core methodological contributions belong solely to the authors of DynaMimic; any implementation differences, benchmark discrepancies, or bugs in this repository are entirely our own.
 >
-> We extend our **highest respect and deepest salute** to the original authors of DynaMimic for their remarkably elegant and inspiring work. We would also like to express our sincere gratitude to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable help and support throughout this reproduction process.
+> We extend our **highest respect and deepest salute** to the original authors of DynaMimic for their remarkably elegant and inspiring work. If and when the original authors release their official implementation, we strongly encourage the community to use the official codebase as the authoritative reference. We would also like to express our sincere gratitude to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable help and support throughout this reproduction process.
 
 An open, end-to-end **`mjlab` (MuJoCo Warp 4.0)** unofficial reproduction of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)) for the 29-DoF **Unitree G1** humanoid.
 
@@ -103,7 +103,7 @@ Rather than predicting $\Delta s_t$ purely with a black-box MLP (as in `SuperMim
      $$\mathcal{L}_{\text{WM}} = \mathcal{L}_{\text{state}} + \mathcal{L}_{\text{wrench}} + 10^{-3} \mathcal{L}_{\text{res}}$$
    - $\mathcal{L}_{\text{wrench}}$ normalizes forces by $mg$ and moments by $mg\ell_0$ ($\ell_0 = 0.1\text{ m}$), supervised directly against ground-truth $4\times 5\text{ ms}$ MuJoCo contact wrenches.
 
-### 2.2 Critical Engineering Breakthroughs
+### 2.2 Implementation Notes & Engineering Details
 
 1. **Fused NVIDIA Warp ABA Kernels (`warp_aba.py`)**:
    - A naive PyTorch ABA loop over 30 bodies incurs ~500 kernel launches/substep (~`135 ms/substep`). Fusing forward kinematics, ABA passes, semi-implicit integration, and candidate-link FK into single-launch SSA child-pull Warp kernels (with bit-exact `adjoint=True` backward kernels) yields **`2.62 ms/substep` at `B = 4096`** inside PyTorch CUDA Graphs (**>10,500 env fps** end-to-end with 32-step BPTT).
@@ -256,7 +256,15 @@ CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0 uv run --no-sync python scripts/re
 
 ## 4. Experimental Results & Ablations
 
-All **16 production models** across 5 public Unitree G1 benchmarks (8 in Phase 1–2 + 8 in Phase 3) were trained from scratch (`seed=42`, `B=4096`) and evaluated under the identical deterministic evaluator. Full per-category tables are in [`results/SUMMARY_TABLES.md`](results/SUMMARY_TABLES.md).
+> [!NOTE]
+> **Scope & Experimental Differences from the Original Paper**
+>
+> All **16 production models** across 5 public Unitree G1 benchmarks (8 in Phase 1–2 + 8 in Phase 3) were trained from scratch (`seed=42`, `B=4096`) and evaluated under the identical deterministic evaluator. Please note that **these results are from our independent reproduction setup and are NOT directly cross-comparable to Tables 1–5 of the original paper, nor do they represent the upper bound of the original authors' method**:
+> 1. **Robot embodiment**: The original DynaMimic paper evaluates primarily on **AgiBot A3** (29 DoF, 15 candidate support links, proprietary URDF & A3 Parkour motions), whereas this reproduction adapts the method to the public **Unitree G1** (29 DoF, 18 candidate support links).
+> 2. **Public substitute & subset datasets**: A3 Parkour is approximated via the public `OmniRetarget_Dataset` for G1, GRAIL uses a representative 36-terrain / 116-clip subset (`curb`, `slope`, `stair_p1`), and deformable terrain & real-world sim-to-real deployment are not yet included in this repository.
+> 3. **Training budgets & unified baseline settings**: Controlled comparisons use `30k` (LAFAN1), `20k` (Extreme Acrobatics), and `15k` (Terrain / Parkour / GRAIL) iterations with unified default hyperparameters across baselines without per-baseline terrain-specific retuning.
+
+Full per-category tables are in [`results/SUMMARY_TABLES.md`](results/SUMMARY_TABLES.md).
 
 ### 4.1 LAFAN1 Full Sequences (40 Clips, 2.45 h, 30k Steps — Paper Table 1 & Fig. 3)
 
@@ -335,7 +343,7 @@ All **16 production models** across 5 public Unitree G1 benchmarks (8 in Phase 1
 | | `SuperMimic w/ Terrain` | 0.0136 | 0.0% | 210.29 mm | 126.17 mm | 24.956 | 9.285 | 0.395427 |
 | | **`DynaMimic w/ Terrain`** | **0.7716** | **70.8%** | **274.15 mm (-28.7%)** | **34.39 mm** | **5.557** | **1.619** | **0.065484** |
 
-- On discontinuous real GRAIL terrains (`curb`, `slope`, `stair_p1` up to `1.48 m`), black-box `SuperMimic w/ Terrain` suffers severe **world-model dreaming exploitation** (`stair WM MSE = 2.373`, collapsing from `Ret=0.334` at 5k to `0.0095` / `0%` at 15k), whereas physics-informed **`DynaMimic w/ Terrain`** remains completely stable and outperforms both `SuperMimic w/ Terrain` and `SuperMimic (blind)`.
+- Under our uniform 15k-step default configuration on discontinuous real GRAIL terrains (`curb`, `slope`, `stair_p1` up to `1.48 m`, without baseline-specific terrain regularization or retuning), the black-box `SuperMimic w/ Terrain` baseline experiences **world-model dreaming exploitation** (`stair WM MSE = 2.373`, dropping from `Ret=0.334` at 5k to `0.0095` / `0%` at 15k), whereas physics-informed **`DynaMimic w/ Terrain`** remains completely stable and outperforms both `SuperMimic w/ Terrain` and `SuperMimic (blind)` under the identical setup.
 
 ![NVIDIA GRAIL Real Terrain Benchmark](results/phase3_grail_terrain.png)
 
@@ -363,21 +371,39 @@ Synchronized 3-panel `[Reference Motion | SuperMimic | DynaMimic]` renders (`192
 
 ## 6. References, Citation & Acknowledgments
 
-If you use the DynaMimic method or build upon these ideas in your research, please **cite the original paper**:
+If you use the DynaMimic method, the SuperMimic framework, or any upstream datasets in your research, please **cite the original papers** and respect their respective licenses:
 
 - **DynaMimic (Original Paper)**: Chaoyue Xing, Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, [arXiv:2611.32944](https://arxiv.org/abs/2611.32944).
-- **SuperMimic**: Qiayuan Liao et al., [`HybridRobotics/supermimic`](https://github.com/HybridRobotics/supermimic) (Apache 2.0).
+- **SuperMimic (Foundation Framework & Baseline)**: Qiayuan Liao, Yiyang Shao, Junfeng Long, Kevin Zakka, Roberto Horowitz, Pieter Abbeel, Koushil Sreenath. *SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model*, [arXiv:2610.28480](https://arxiv.org/abs/2610.28480), [`HybridRobotics/supermimic`](https://github.com/HybridRobotics/supermimic) (Apache 2.0).
 - **mjlab**: [`HybridRobotics/mjlab_research`](https://github.com/HybridRobotics/mjlab_research) (Apache 2.0).
-- **Public Unitree G1 Motion & Scene Datasets**:
+- **Public Unitree G1 Motion & Scene Datasets** *(downloaded separately by users; please comply with each upstream dataset's license, including AMASS's non-commercial academic research terms)*:
   - [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
   - [`omniretarget/OmniRetarget_Dataset`](https://huggingface.co/datasets/omniretarget/OmniRetarget_Dataset) (MIT)
-  - [`ember-lab-berkeley/AMASS_Retargeted_for_G1`](https://huggingface.co/datasets/ember-lab-berkeley/AMASS_Retargeted_for_G1) & [`elijahgalahad/any4hdmi-g1-amass-hard`](https://huggingface.co/datasets/elijahgalahad/any4hdmi-g1-amass-hard)
+  - [`ember-lab-berkeley/AMASS_Retargeted_for_G1`](https://huggingface.co/datasets/ember-lab-berkeley/AMASS_Retargeted_for_G1), [`elijahgalahad/any4hdmi-g1-amass-hard`](https://huggingface.co/datasets/elijahgalahad/any4hdmi-g1-amass-hard), & [`openhe/g1-retargeted-motions`](https://huggingface.co/datasets/openhe/g1-retargeted-motions)
   - [`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL`](https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL)
 
+### BibTeX
+
+```bibtex
+@article{xing2026dynamimic,
+  title={DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking},
+  author={Xing, Chaoyue and Huang, Linyi and He, Yiting and Yin, Yixuan and Hou, Siqi and Zhang, Yi and Pan, Liyuan and Liu, Miaomiao and Liu, Daqi},
+  journal={arXiv preprint arXiv:2611.32944},
+  year={2026}
+}
+
+@article{liao2026supermimic,
+  title={SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model},
+  author={Liao, Qiayuan and Shao, Yiyang and Long, Junfeng and Zakka, Kevin and Horowitz, Roberto and Abbeel, Pieter and Sreenath, Koushil},
+  journal={arXiv preprint arXiv:2610.28480},
+  year={2026}
+}
+```
+
 ### Acknowledgments
-- Our deepest respect and salute to the original authors of **DynaMimic** for their brilliant and inspiring paper.
+- Our deepest respect and salute to the original authors of **DynaMimic** and **SuperMimic** for their brilliant, inspiring research and open scientific contributions.
 - Sincere thanks to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable assistance across physics kernel implementation, verification, experimentation, and visualization.
-- See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for license attribution details.
+- Released under the [Apache License 2.0](LICENSE); see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for full upstream license and dataset attribution details.
 
 ---
 
