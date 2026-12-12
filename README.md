@@ -1,13 +1,20 @@
-# Open-DynaMimic
+# Open-DynaMimic (Unofficial Reproduction)
 
-An open, end-to-end **`mjlab` (MuJoCo Warp 4.0)** reproduction of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)) for the 29-DoF **Unitree G1** humanoid.
+> [!IMPORTANT]
+> **Disclaimer — Unofficial Independent Reproduction**
+>
+> **This is an unofficial, independent reproduction** of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)), implemented from scratch based on the publicly available paper. This repository is **not affiliated with, endorsed by, or officially connected to** the original authors or their institutions. All original ideas, formulations, and core methodological contributions belong solely to the authors of DynaMimic; any implementation differences, benchmark discrepancies, or bugs in this repository are entirely our own.
+>
+> We extend our **highest respect and deepest salute** to the original authors of DynaMimic for their remarkably elegant and inspiring work. We would also like to express our sincere gratitude to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable help and support throughout this reproduction process.
+
+An open, end-to-end **`mjlab` (MuJoCo Warp 4.0)** unofficial reproduction of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)) for the 29-DoF **Unitree G1** humanoid.
 
 Built on top of [`mjlab`](https://github.com/HybridRobotics/mjlab_research) and the [`SuperMimic`](https://github.com/HybridRobotics/supermimic) model-based tracking paradigm, **Open-DynaMimic** replaces implicit neural next-state prediction with a **hybrid physics-informed differentiable transition**: a neural contact-wrench & residual force predictor coupled to a **fused NVIDIA Warp GPU floating-base Featherstone Articulated Body Algorithm (ABA)** with exact reverse-mode automatic differentiation inside PyTorch CUDA Graphs.
 
 - **Detailed Paper Breakdown & Equations**: [`docs/paper_analysis.md`](docs/paper_analysis.md)
 - **Chronological Engineering & Experiment Trajectory**: [`TRAJECTORY.md`](TRAJECTORY.md)
-- **Full Quantitative Benchmark Tables**: [`results/SUMMARY_TABLES.md`](results/SUMMARY_TABLES.md)
-- **MuJoCo Rendered Comparison Videos (`v0.1.0` Release)**: [`results/videos/README.md`](results/videos/README.md)
+- **Full Quantitative Benchmark Tables (16 Models across 5 Benchmarks)**: [`results/SUMMARY_TABLES.md`](results/SUMMARY_TABLES.md)
+- **MuJoCo Rendered Comparison Videos (`v0.1.0` & `v0.2.0` Releases)**: [`results/videos/README.md`](results/videos/README.md)
 
 ---
 
@@ -18,7 +25,8 @@ Built on top of [`mjlab`](https://github.com/HybridRobotics/mjlab_research) and 
 3. [Deployment & End-to-End Reproduction Guide](#3-deployment--end-to-end-reproduction-guide)
 4. [Experimental Results & Ablations](#4-experimental-results--ablations)
 5. [Qualitative MuJoCo Rollout Videos](#5-qualitative-mujoco-rollout-videos)
-6. [References & Third-Party Notices](#6-references--third-party-notices)
+6. [References, Citation & Acknowledgments](#6-references-citation--acknowledgments)
+7. [Contributors](#7-contributors)
 
 ---
 
@@ -65,10 +73,10 @@ flowchart LR
 | **2. GPU Kernel Fusion** | Fused NVIDIA Warp ABA + Adjoint | [`src/dynamimic/physics/warp_aba.py`](src/dynamimic/physics/warp_aba.py) | Single-launch SSA child-pull Warp ABA & candidate-link FK kernels with exact `wp.Tape` reverse-mode AD wrapped in `torch.autograd.Function` (**`2.62 ms/substep`** at `B = 4096` inside CUDA Graphs). |
 | **3. Contact Supervision** | 4-Substep Per-Link Wrench Sensor | [`src/dynamimic/physics/contact_wrench.py`](src/dynamimic/physics/contact_wrench.py) | Custom `mjlab` sensor capturing `(B, 4, 18, 6)` world-frame contact forces and link-origin moments across all 18 collision-bearing Unitree G1 links at 5 ms substeps (`0.10 mm` 2×10 ms replay parity). |
 | **4. Hybrid World Model** | Physics-Informed Dynamics & Ablations | [`src/dynamimic/physics/dynamimic_model.py`](src/dynamimic/physics/dynamimic_model.py) | Implements `PhysicsInformedDynamics` (`dynamimic`, `dynamimic_no_links`, `dynamimic_no_fd`) and `LinkAugmentedDynamics` (`supermimic_links`), Eq. (3) wrench constraints, and heading-frame alignment (`safe_yaw_quat`). |
-| **5. Terrain Extension** | Differentiable Height Map & CNN | [`src/dynamimic/physics/terrain.py`](src/dynamimic/physics/terrain.py), [`src/dynamimic/tasks/terrain_env_cfgs.py`](src/dynamimic/tasks/terrain_env_cfgs.py) | Analytical + MuJoCo `course_hfield` terrain (slopes, stepped curbs, terraces), differentiable bilinear `21×21 @ 0.1 m` `HeightMapField`, and separate 64-dim CNN encoders for world model, actor, and critic. |
-| **6. Training Loop** | Learners, Tasks & Runner | [`src/dynamimic/learners/wm_learner.py`](src/dynamimic/learners/wm_learner.py), [`policy_learner.py`](src/dynamimic/learners/policy_learner.py), [`runners/supermimic_runner.py`](src/dynamimic/runners/supermimic_runner.py), [`tasks/`](src/dynamimic/tasks/) | 7-step world-model rollout supervision (Eq. 6–7), 32-step imagined BPTT policy & critic training with CUDA Graphs, and all 5 registered `mjlab` task configurations. |
-| **7. Data, Eval & Viz** | Benchmark & Rendering Scripts | [`scripts/prepare_lafan1.py`](scripts/prepare_lafan1.py), [`prepare_terrain_benchmark.py`](scripts/prepare_terrain_benchmark.py), [`eval_run_milestones.py`](scripts/eval_run_milestones.py), [`plot_results.py`](scripts/plot_results.py), [`render_videos.py`](scripts/render_videos.py) | Automated LAFAN1 & terrain dataset builders, vectorized deterministic evaluation (full clips + 902 10 s contact×intensity segments + 7-step WM MSE), publication plotting, and 3-panel MuJoCo EGL video rendering. |
-| **8. Verification** | Unit & GPU Parity Test Suite | [`tests/`](tests/) | **220 automated tests** covering C MuJoCo vs PyTorch vs Warp ABA parity, 10-input backward AD finite-difference checks, CUDA-graph capture, 64-substep BPTT stability stress tests, wrench sensor parity, and terrain heightfield alignment. |
+| **5. Terrain & Obstacle Scenes** | Differentiable Height Map, 3D Boxes & GRAIL USD | [`src/dynamimic/physics/terrain.py`](src/dynamimic/physics/terrain.py), [`terrain_env_cfgs.py`](src/dynamimic/tasks/terrain_env_cfgs.py), [`scene_env_cfgs.py`](src/dynamimic/tasks/scene_env_cfgs.py) | Analytical `course_hfield`, OmniRetarget paired 270 oriented 3D `mjGEOM_BOX` obstacles under welded `terrain_env` (`secondary_mode="body"`), NVIDIA GRAIL 36 real OpenUSD terrains (`0.08 m` hfield), 1-to-1 `21×21 @ 0.1 m` `HeightMapField`, and 64-dim CNN encoders. |
+| **6. Training Loop** | Learners, Tasks & Runner | [`src/dynamimic/learners/wm_learner.py`](src/dynamimic/learners/wm_learner.py), [`policy_learner.py`](src/dynamimic/learners/policy_learner.py), [`runners/supermimic_runner.py`](src/dynamimic/runners/supermimic_runner.py), [`tasks/`](src/dynamimic/tasks/) | 7-step world-model rollout supervision (Eq. 6–7), 32-step imagined BPTT policy & critic training with CUDA Graphs, and all 9 registered `mjlab` task configurations (`LAFAN1`, `Terrain`, `Parkour`, `GRAIL`). |
+| **7. Data, Eval & Viz** | Benchmark & Rendering Scripts | [`prepare_lafan1.py`](scripts/prepare_lafan1.py), [`prepare_terrain_benchmark.py`](scripts/prepare_terrain_benchmark.py), [`prepare_omniretarget.py`](scripts/prepare_omniretarget.py), [`prepare_extreme_g1.py`](scripts/prepare_extreme_g1.py), [`prepare_grail_terrain.py`](scripts/prepare_grail_terrain.py), [`eval_run_milestones.py`](scripts/eval_run_milestones.py), [`plot_results.py`](scripts/plot_results.py), [`plot_phase3_results.py`](scripts/plot_phase3_results.py), [`render_videos.py`](scripts/render_videos.py), [`render_phase3_videos.py`](scripts/render_phase3_videos.py) | Automated dataset builders across 5 public G1 benchmarks, vectorized deterministic evaluation (full clips + 902 10 s contact×intensity segments + category breakdowns + 7-step WM MSE), publication plotting, and 3-panel MuJoCo EGL video rendering. |
+| **8. Verification** | Unit & GPU Parity Test Suite | [`tests/`](tests/) | **225 automated tests** covering C MuJoCo vs PyTorch vs Warp ABA parity, 10-input backward AD finite-difference checks, CUDA-graph capture, 64-substep BPTT stability stress tests, multi-box & GRAIL contact wrench capture, and `< 1 mm` geometry/heightfield parity. |
 
 ---
 
@@ -144,26 +152,29 @@ source scripts/remote_env.sh
 uv sync --python 3.12
 ```
 
-### 3.3 Step 2 — Run Full Physics & GPU Verification Suite (220 Tests)
+### 3.3 Step 2 — Run Full Physics & GPU Verification Suite (225 Tests)
 
-Always verify exact MuJoCo ↔ PyTorch ↔ Warp ABA forward/backward parity, contact wrench replay, and CUDA-graph execution before training:
+Always verify exact MuJoCo ↔ PyTorch ↔ Warp ABA forward/backward parity, contact wrench replay, multi-box/GRAIL alignment, and CUDA-graph execution before training:
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 uv run --no-sync pytest tests/ -q
-# Expected: 220 passed
+# Expected: 225 passed
 ```
 
-### 3.4 Step 3 — Prepare LAFAN1 & Terrain Datasets
+### 3.4 Step 3 — Prepare Public Unitree G1 Datasets
 
 ```bash
-# 1. Download & convert all 40 Unitree G1 LAFAN1 clips (30 Hz CSV -> 50 Hz SLERP NPZ + packed + 902 10s segments)
-uv run --no-sync python scripts/prepare_lafan1.py \
-  --out-dir "$DYNAMIMIC_WS/data/lafan1_g1"
-
-# 2. Project locomotion/jump/sprint/dance clips onto the 3D MuJoCo CourseTerrain heightfield (672 clips, 1.85 h)
+# Phase 1–2: LAFAN1 (40 full clips, 2.45 h) & Synthetic Terrain Course (672 clips, 1.85 h)
+uv run --no-sync python scripts/prepare_lafan1.py --out-dir "$DYNAMIMIC_WS/data/lafan1_g1"
 uv run --no-sync python scripts/prepare_terrain_benchmark.py \
   --src-dir "$DYNAMIMIC_WS/data/lafan1_g1/packed" \
   --dst-dir "$DYNAMIMIC_WS/data/terrain_course_g1"
+
+# Phase 3: OmniRetarget Parkour (145 clips x 270 boxes), Extreme Acrobatics & Cartwheel (79 clips),
+#          and NVIDIA GRAIL Real OpenUSD Terrains (116 clips x 36 terrains)
+uv run --no-sync python scripts/prepare_omniretarget.py --out-dir "$DYNAMIMIC_WS/data/omniretarget_parkour_g1"
+uv run --no-sync python scripts/prepare_extreme_g1.py --out-dir "$DYNAMIMIC_WS/data/extreme_acrobatics_g1"
+uv run --no-sync python scripts/prepare_grail_terrain.py --hfield-res 0.08 --out-dir "$DYNAMIMIC_WS/data/grail_terrain_g1"
 ```
 
 ### 3.5 Step 4 — Train Models (Single-GPU or Multi-GPU)
@@ -245,7 +256,7 @@ CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0 uv run --no-sync python scripts/re
 
 ## 4. Experimental Results & Ablations
 
-All 8 production models were trained from scratch on Unitree G1 (`seed=42`, `B=4096`) and evaluated under the identical deterministic evaluator.
+All **16 production models** across 5 public Unitree G1 benchmarks (8 in Phase 1–2 + 8 in Phase 3) were trained from scratch (`seed=42`, `B=4096`) and evaluated under the identical deterministic evaluator. Full per-category tables are in [`results/SUMMARY_TABLES.md`](results/SUMMARY_TABLES.md).
 
 ### 4.1 LAFAN1 Full Sequences (40 Clips, 2.45 h, 30k Steps — Paper Table 1 & Fig. 3)
 
@@ -289,28 +300,91 @@ All 8 production models were trained from scratch on Unitree G1 (`seed=42`, `B=4
 ![Terrain Course Checkpoint Evaluation](results/terrain_milestones.png)
 ![Terrain Training Curves](results/terrain_training_curves.png)
 
+### 4.4 Phase 3 — Extreme Acrobatics & Cartwheel (79 Clips, 17 Full Cartwheels, 20k Steps — Paper Fig. 1 Counterpart)
+
+| Scope (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Overall (79)** | `SuperMimic` | 0.8300 | 98.7% | 258.93 mm | 47.86 mm | 5.332 | 1.933 | 0.034275 |
+| | **`DynaMimic`** | **0.8897** | **100.0%** | **129.72 mm (-49.9%)** | **36.00 mm** | **3.979** | **1.609** | **0.006560 (5.2×↓)** |
+| **Cartwheel / Inv. (17)** | `SuperMimic` | 0.6437 | 94.1% | 428.61 mm | 80.63 mm | 11.079 | 4.056 | 0.105111 |
+| | **`DynaMimic`** | **0.7875** | **100.0%** | **225.95 mm (-47.3%)** | **47.47 mm** | **7.619** | **3.224** | **0.017937 (5.9×↓)** |
+
+![Extreme Acrobatics & Cartwheel Benchmark](results/phase3_extreme_cartwheel.png)
+
+### 4.5 Phase 3 — OmniRetarget Box Vault & Parkour Climbing (145 Clips × 270 Paired 3D Boxes, 15k Steps — Paper Fig. 1 / Fig. 4b / Table 3)
+
+| Scope (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Overall (145)** | `SuperMimic` (blind) | 0.3167 | 14.5% | 220.31 mm | 76.74 mm | 9.001 | 3.062 | 0.090822 |
+| | `SuperMimic w/ Terrain` | 0.2742 | 9.0% | 242.09 mm | 76.34 mm | 9.422 | 3.112 | 0.188758 |
+| | **`DynaMimic w/ Terrain`** | **0.3147** | **13.8%** | **210.08 mm** | 78.61 mm | 9.538 | 3.159 | **0.156357** |
+| **Box Vault (15)** | `SuperMimic` (blind) | 0.5591 | 60.0% | 291.19 mm | 87.50 mm | 7.422 | 2.407 | 0.050287 |
+| | `SuperMimic w/ Terrain` | 0.4865 | 53.3% | 405.15 mm | 98.56 mm | 8.731 | 2.891 | 0.186637 |
+| | **`DynaMimic w/ Terrain`** | **0.6338** | **93.3%** | 424.65 mm | 102.87 mm | 7.567 | 2.404 | **0.095317 (2.0×↓)** |
+
+![OmniRetarget Box-Vault & Parkour Benchmark](results/phase3_parkour_benchmark.png)
+
+### 4.6 Phase 3 — NVIDIA GRAIL Real OpenUSD Terrains (116 Clips × 36 Terrains, 15k Steps — Paper Table 4)
+
+| Scope (Clips) | Method | Ret. ↑ | Comp. ↑ | World MPJPE ↓ | Rel. MPJPE ↓ | Vel. (mm/f) ↓ | Acc. (mm/f²) ↓ | 7-Step WM MSE ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Overall (116)** | `SuperMimic` (blind) | 0.3744 | 28.4% | 245.25 mm | 53.25 mm | 8.852 | 2.950 | 0.168733 |
+| | `SuperMimic w/ Terrain` | 0.0095 | 0.0% | 207.35 mm | 132.34 mm | 26.173 | 10.297 | 0.779835 |
+| | **`DynaMimic w/ Terrain`** | **0.4179** *(10k: 0.4542)* | **29.3%** *(10k: 31.9%)* | **217.15 mm** | 56.00 mm *(10k: 50.7)* | 9.605 | 3.349 | **0.258500** *(10k: 0.2094)* |
+| **Slope (48)** | `SuperMimic` (blind) | 0.6816 | 68.8% | 384.51 mm | 39.21 mm | 6.535 | 1.935 | 0.054444 |
+| | `SuperMimic w/ Terrain` | 0.0136 | 0.0% | 210.29 mm | 126.17 mm | 24.956 | 9.285 | 0.395427 |
+| | **`DynaMimic w/ Terrain`** | **0.7716** | **70.8%** | **274.15 mm (-28.7%)** | **34.39 mm** | **5.557** | **1.619** | **0.065484** |
+
+- On discontinuous real GRAIL terrains (`curb`, `slope`, `stair_p1` up to `1.48 m`), black-box `SuperMimic w/ Terrain` suffers severe **world-model dreaming exploitation** (`stair WM MSE = 2.373`, collapsing from `Ret=0.334` at 5k to `0.0095` / `0%` at 15k), whereas physics-informed **`DynaMimic w/ Terrain`** remains completely stable and outperforms both `SuperMimic w/ Terrain` and `SuperMimic (blind)`.
+
+![NVIDIA GRAIL Real Terrain Benchmark](results/phase3_grail_terrain.png)
+
 ---
 
 ## 5. Qualitative MuJoCo Rollout Videos
 
-Synchronized 3-panel `[Reference Motion | SuperMimic | DynaMimic]` renders (`1920 × 600`, `50 fps` 1.0× real-time H.264 MP4) with live `MPJPE` / `Rel-MPJPE` HUD, studio skybox, and 2K anti-aliased topographic terrain contours are hosted on [**GitHub Release `v0.1.0`**](https://github.com/fly-pigTH/Open-DynaMimic/releases/tag/v0.1.0):
+Synchronized 3-panel `[Reference Motion | SuperMimic | DynaMimic]` renders (`1920 × 600`, `50 fps` 1.0× real-time H.264 MP4) with live `MPJPE` / `Rel-MPJPE` HUD, studio skybox, crisp 3D boxes, and 2K anti-aliased topographic terrain contours are hosted on GitHub Releases ([**`v0.1.0`**](https://github.com/fly-pigTH/Open-DynaMimic/releases/tag/v0.1.0) and [**`v0.2.0`**](https://github.com/fly-pigTH/Open-DynaMimic/releases/tag/v0.2.0)):
 
 | Video | Duration | Size | Release Download | Featured Comparison |
 |---|---:|---:|---|---|
-| `dynamimic_showcase.mp4` | 72.4 s | 26.8 MB | [Download MP4](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/dynamimic_showcase.mp4) | Complete combined reel with section title cards |
-| `01_lafan1_floor_recovery.mp4` | 14.0 s | 4.1 MB | [Download MP4](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/01_lafan1_floor_recovery.mp4) | `fallAndGetUp2_subject2` (Paper Fig. 4a): `SuperMimic` terminates at `8.00 s`; `DynaMimic` recovers cleanly (`Rel ~14.6 mm`) |
-| `02_lafan1_dynamic_agility.mp4` | 24.0 s | 10.2 MB | [Download MP4](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/02_lafan1_dynamic_agility.mp4) | `fightAndSports1_subject4` (`DY 596.5 mm` vs `SM 1637.3 mm`) & `jumps1_subject2` (`DY 223.7 mm` vs `SM 559.0 mm`) |
-| `03_terrain_course.mp4` | 29.9 s | 12.4 MB | [Download MP4](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/03_terrain_course.mp4) | 3D heightfield curbs/slopes/terraces (`sprint1_tseg06` SM terminates vs DY completes; `jumps1_tseg17` **5.9× lower MPJPE**; `run2_tseg15` 0.20 m climb) |
+| `dynamimic_showcase.mp4` | 72.4 s | 26.8 MB | [Download MP4 (`v0.1.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/dynamimic_showcase.mp4) | Phase 1–2 showcase reel (LAFAN1 + Terrain Course) |
+| `01_lafan1_floor_recovery.mp4` | 14.0 s | 4.1 MB | [Download MP4 (`v0.1.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/01_lafan1_floor_recovery.mp4) | `fallAndGetUp2_subject2` (Paper Fig. 4a): `SuperMimic` terminates at `8.00 s`; `DynaMimic` recovers cleanly (`Rel ~14.6 mm`) |
+| `02_lafan1_dynamic_agility.mp4` | 24.0 s | 10.2 MB | [Download MP4 (`v0.1.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/02_lafan1_dynamic_agility.mp4) | `fightAndSports1_subject4` (`DY 596.5 mm` vs `SM 1637.3 mm`) & `jumps1_subject2` (`DY 223.7 mm` vs `SM 559.0 mm`) |
+| `03_terrain_course.mp4` | 29.9 s | 12.4 MB | [Download MP4 (`v0.1.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.1.0/03_terrain_course.mp4) | 3D heightfield curbs/slopes/terraces (`sprint1_tseg06` SM terminates vs DY completes; `jumps1_tseg17` **5.9× lower MPJPE**) |
+| `dynamimic_phase3_showcase.mp4` | 88.1 s | 31.1 MB | [Download MP4 (`v0.2.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.2.0/dynamimic_phase3_showcase.mp4) | Phase 3 showcase reel (Cartwheel + OmniRetarget Parkour + NVIDIA GRAIL) |
+| `04_cartwheel_extreme.mp4` | 24.8 s | 10.7 MB | [Download MP4 (`v0.2.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.2.0/04_cartwheel_extreme.mp4) | 4 full 180° inverted hand-on-floor cartwheels (`DY` 100% comp, `-49.9%` MPJPE vs `SM`) |
+| `05_parkour_box_vault.mp4` | 28.9 s | 8.5 MB | [Download MP4 (`v0.2.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.2.0/05_parkour_box_vault.mp4) | OmniRetarget 3D Box Vault & Multi-Box Climb (`DY` 100% comp across all 4 clips, `93.3%` vault comp vs `SM 53.3%`) |
+| `06_grail_terrain.mp4` | 29.9 s | 8.5 MB | [Download MP4 (`v0.2.0`)](https://github.com/fly-pigTH/Open-DynaMimic/releases/download/v0.2.0/06_grail_terrain.mp4) | NVIDIA GRAIL real OpenUSD `Curb`, `Slope` (×2), and `1.10 m Staircase` (`DY` tracks cleanly vs `SM w/ Terrain` collapse) |
 
-![MuJoCo Rendered Side-by-Side Comparison Preview](results/video_preview_sheet.png)
+![Phase 1–2 MuJoCo Rendered Side-by-Side Comparison Preview](results/video_preview_sheet.png)
+![Phase 3 MuJoCo Rendered Comparison Preview — Cartwheel, Box Vault & GRAIL](results/phase3_video_preview_sheet.png)
 
 ---
 
-## 6. References & Third-Party Notices
+## 6. References, Citation & Acknowledgments
 
-- **DynaMimic**: Chaoyue Xing, Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, arXiv:2611.32944.
+If you use the DynaMimic method or build upon these ideas in your research, please **cite the original paper**:
+
+- **DynaMimic (Original Paper)**: Chaoyue Xing, Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, [arXiv:2611.32944](https://arxiv.org/abs/2611.32944).
 - **SuperMimic**: Qiayuan Liao et al., [`HybridRobotics/supermimic`](https://github.com/HybridRobotics/supermimic) (Apache 2.0).
 - **mjlab**: [`HybridRobotics/mjlab_research`](https://github.com/HybridRobotics/mjlab_research) (Apache 2.0).
-- **LAFAN1 G1 Retargeted Dataset**: [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset).
+- **Public Unitree G1 Motion & Scene Datasets**:
+  - [`lvhaidong/LAFAN1_Retargeting_Dataset`](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
+  - [`omniretarget/OmniRetarget_Dataset`](https://huggingface.co/datasets/omniretarget/OmniRetarget_Dataset) (MIT)
+  - [`ember-lab-berkeley/AMASS_Retargeted_for_G1`](https://huggingface.co/datasets/ember-lab-berkeley/AMASS_Retargeted_for_G1) & [`elijahgalahad/any4hdmi-g1-amass-hard`](https://huggingface.co/datasets/elijahgalahad/any4hdmi-g1-amass-hard)
+  - [`nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL`](https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-Locomanipulation-GRAIL)
 
-See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for license attribution details.
+### Acknowledgments
+- Our deepest respect and salute to the original authors of **DynaMimic** for their brilliant and inspiring paper.
+- Sincere thanks to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable assistance across physics kernel implementation, verification, experimentation, and visualization.
+- See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for license attribution details.
+
+---
+
+## 7. Contributors
+
+| Avatar | Contributor | Role |
+| :---: | --- | --- |
+| <a href="https://github.com/fly-pigTH"><img src="https://avatars.githubusercontent.com/u/102341239?v=4" width="48" alt="fly-pigTH"/></a> | **[fly-pigTH](https://github.com/fly-pigTH)** | Maintainer & Reproduction Lead |
+| <a href="https://github.com/woodater-thu"><img src="https://avatars.githubusercontent.com/u/122737770?v=4" width="48" alt="Wang Bozhao"/></a> | **[Wang Bozhao (`woodater-thu`)](https://github.com/woodater-thu)** | Collaborator |
+| <a href="https://github.com/apps/gemini-code-assist"><img src="https://avatars.githubusercontent.com/in/956858?v=4" width="48" alt="Google Gemini"/></a> | **Google Gemini 4 Neon (`xhigh`)** | AI Research & Engineering Assistant (via Google Antigravity) |
