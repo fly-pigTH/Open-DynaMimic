@@ -1,6 +1,6 @@
 # Open-DynaMimic (Unofficial Reproduction) — Trajectory Log
 
-> **Disclaimer:** This is an **unofficial, independent reproduction** of **DynaMimic** (*A Physics-Informed World Model for Humanoid Motion Tracking*, arXiv:2611.32944), not affiliated with or endorsed by the original authors. We extend our highest respect and deepest salute to the original authors of DynaMimic, and thank **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its assistance throughout this reproduction.
+> **Disclaimer:** This is an **unofficial, independent reproduction** of **DynaMimic** (*A Physics-Informed World Model for Humanoid Motion Tracking*, arXiv:2611.32944), not affiliated with or endorsed by the original authors. We extend our highest respect and deepest salute to the original authors of DynaMimic (**[Chaoyue Xing (`@xccyue`)](https://github.com/xccyue)** *et al.*), and thank **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its assistance throughout this reproduction.
 
 This document records the complete, chronological engineering and experimental trajectory of reproducing **DynaMimic** on **`mjlab`** using 4 GPUs of `gpu-node` (4× NVIDIA RTX PRO 5000 72GB Blackwell).
 

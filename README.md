@@ -5,7 +5,7 @@
 >
 > **This is an unofficial, independent reproduction** of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)), implemented from scratch based on the publicly available paper. This repository is **not affiliated with, endorsed by, or officially connected to** the original authors or their institutions. All original ideas, formulations, and core methodological contributions belong solely to the authors of DynaMimic; any implementation differences, benchmark discrepancies, or bugs in this repository are entirely our own.
 >
-> We extend our **highest respect and deepest salute** to the original authors of DynaMimic for their remarkably elegant and inspiring work. If and when the original authors release their official implementation, we strongly encourage the community to use the official codebase as the authoritative reference. We would also like to express our sincere gratitude to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable help and support throughout this reproduction process.
+> We extend our **highest respect and deepest salute** to the original authors of DynaMimic (**[Chaoyue Xing (`@xccyue`)](https://github.com/xccyue)** *et al.*) for their remarkably elegant and inspiring work. If and when the original authors release their official implementation, we strongly encourage the community to use the official codebase as the authoritative reference. We would also like to express our sincere gratitude to **Google Gemini 4 Neon (`xhigh`)** (via **Google Antigravity**) for its invaluable help and support throughout this reproduction process.
 
 An open, end-to-end **`mjlab` (MuJoCo Warp 4.0)** unofficial reproduction of **DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking** ([arXiv:2611.32944](https://arxiv.org/abs/2611.32944)) for the 29-DoF **Unitree G1** humanoid.
 
@@ -373,7 +373,7 @@ Synchronized 3-panel `[Reference Motion | SuperMimic | DynaMimic]` renders (`192
 
 If you use the DynaMimic method, the SuperMimic framework, or any upstream datasets in your research, please **cite the original papers** and respect their respective licenses:
 
-- **DynaMimic (Original Paper)**: Chaoyue Xing, Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, [arXiv:2611.32944](https://arxiv.org/abs/2611.32944).
+- **DynaMimic (Original Paper)**: [Chaoyue Xing (`@xccyue`)](https://github.com/xccyue), Linyi Huang, Yiting He, Yixuan Yin, Siqi Hou, Yi Zhang, Liyuan Pan, Miaomiao Liu, Daqi Liu. *DynaMimic: A Physics-Informed World Model for Humanoid Motion Tracking*, [arXiv:2611.32944](https://arxiv.org/abs/2611.32944).
 - **SuperMimic (Foundation Framework & Baseline)**: Qiayuan Liao, Yiyang Shao, Junfeng Long, Kevin Zakka, Roberto Horowitz, Pieter Abbeel, Koushil Sreenath. *SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model*, [arXiv:2610.28480](https://arxiv.org/abs/2610.28480), [`HybridRobotics/supermimic`](https://github.com/HybridRobotics/supermimic) (Apache 2.0).
 - **mjlab**: [`HybridRobotics/mjlab_research`](https://github.com/HybridRobotics/mjlab_research) (Apache 2.0).
 - **Public Unitree G1 Motion & Scene Datasets** *(downloaded separately by users; please comply with each upstream dataset's license, including AMASS's non-commercial academic research terms)*:
